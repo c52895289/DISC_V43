@@ -73,6 +73,158 @@ const PAGES = {
   owlMission:{img:'assets/owl_mission.webp?v=43',alt:'C 型貓頭鷹任務解鎖',back:'owlMenu'}
 };
 
+/* =========================
+   V43 自訂網站使用追蹤
+   V43 → Google Apps Script → Google Sheets
+   ========================= */
+const TRACKING_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwE56cuQuB6jQen-d9Dhp87f9nGNhxbMbleL9roRd-scPvbfJ1jwij3JxrtOJ_-i58F/exec';
+
+const TRACKING_PAGE_NAMES = {
+  home:'首頁',
+  tigerMenu:'D型攻略',
+  peacockMenu:'I型攻略',
+  koalaMenu:'S型攻略',
+  owlMenu:'C型攻略',
+  tigerMission:'D型引導增員邀約',
+  tigerClues:'D型線索辨識',
+  tigerMines:'D型地雷區',
+  peacockMission:'I型引導增員邀約',
+  peacockClues:'I型線索辨識',
+  peacockMines:'I型地雷區',
+  koalaMission:'S型引導增員邀約',
+  koalaClues:'S型線索辨識',
+  koalaMines:'S型地雷區',
+  owlMission:'C型引導增員邀約',
+  owlClues:'C型線索辨識',
+  owlMines:'C型地雷區'
+};
+
+const TRACKING_STORAGE_KEY = 'DISC_V43_ANONYMOUS_DEVICE_ID';
+
+function getAnonymousDeviceId(){
+  try{
+    let id = localStorage.getItem(TRACKING_STORAGE_KEY);
+    if(!id){
+      const raw = (crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      id = `V43-${raw}`;
+      localStorage.setItem(TRACKING_STORAGE_KEY,id);
+    }
+    return id;
+  }catch(e){
+    // 無法使用 localStorage 時仍提供匿名識別碼；不寫入任何個人資料。
+    return `V43-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+const TRACKING_DEVICE_ID = getAnonymousDeviceId();
+
+function getDeviceType(){
+  const ua = navigator.userAgent || '';
+  const isTablet =
+    /iPad/i.test(ua) ||
+    (/Android/i.test(ua) && !/Mobile/i.test(ua)) ||
+    (navigator.maxTouchPoints > 1 && Math.min(screen.width,screen.height) >= 600);
+  if(isTablet) return '平板';
+  if(/Mobi|Android|iPhone|iPod|Windows Phone/i.test(ua)) return '手機';
+  return '電腦';
+}
+
+function getTaiwanParts(date = new Date()){
+  const parts = new Intl.DateTimeFormat('zh-TW',{
+    timeZone:'Asia/Taipei',
+    year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',
+    hourCycle:'h23'
+  }).formatToParts(date);
+  const out={};
+  parts.forEach(p=>{if(p.type!=='literal') out[p.type]=p.value;});
+  return out;
+}
+
+function getReportDate(){
+  const p = getTaiwanParts();
+  const hour = Number(p.hour);
+  const d = new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)));
+  if(hour < 6) d.setUTCDate(d.getUTCDate()-1);
+  return `${d.getUTCFullYear()}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${String(d.getUTCDate()).padStart(2,'0')}`;
+}
+
+function getLoadTime(){
+  const p=getTaiwanParts();
+  return `${p.hour}:${p.minute}`;
+}
+
+function formatDuration(ms){
+  const totalSeconds=Math.max(0,Math.floor(ms/1000));
+  const minutes=Math.floor(totalSeconds/60);
+  const seconds=totalSeconds%60;
+  return `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+}
+
+let trackingPageId = null;
+let trackingStartedAt = 0;
+let trackingClicks = 0;
+let trackingSent = false;
+
+function startPageTracking(id){
+  trackingPageId=id;
+  trackingStartedAt=Date.now();
+  trackingClicks=0;
+  trackingSent=false;
+}
+
+function sendTrackingData(){
+  if(!trackingPageId || trackingSent) return;
+  trackingSent=true;
+
+  const payload = new URLSearchParams({
+    reportDate:getReportDate(),
+    page:TRACKING_PAGE_NAMES[trackingPageId] || trackingPageId,
+    userName:'',
+    device:getDeviceType(),
+    clicks:String(trackingClicks),
+    loadTime:getLoadTime(),
+    duration:formatDuration(Date.now()-trackingStartedAt),
+    deviceId:TRACKING_DEVICE_ID
+  });
+
+  try{
+    if(navigator.sendBeacon){
+      const blob = new Blob([payload.toString()],{
+        type:'application/x-www-form-urlencoded;charset=UTF-8'
+      });
+      const accepted=navigator.sendBeacon(TRACKING_ENDPOINT,blob);
+      if(accepted) return;
+    }
+  }catch(e){}
+
+  // Beacon 不可用時的備援；keepalive 讓離開頁面時仍有機會送出。
+  try{
+    fetch(TRACKING_ENDPOINT,{
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+      body:payload.toString(),
+      keepalive:true
+    }).catch(()=>{});
+  }catch(e){}
+}
+
+function endPageTracking(){
+  sendTrackingData();
+  trackingPageId=null;
+}
+
+function countTrackingClick(target){
+  if(!trackingPageId) return;
+  if(target && target.closest && target.closest('#musicControl')) return;
+  if(target && target.closest && target.closest('#hotspots .hotspot')){
+    trackingClicks++;
+  }
+}
+
 
 let current = null;
 let navToken = 0;
@@ -257,6 +409,8 @@ document.addEventListener('pointerdown',()=>{
 
 async function go(id, push=true){
   if(!PAGES[id] || id===current) return;
+  // 離開上一頁時先結算該頁的點擊與停留時間。
+  if(current !== null) endPageTracking();
   const token=++navToken;
   const page=PAGES[id];
   const firstRender = current === null;
@@ -337,6 +491,8 @@ async function go(id, push=true){
     }
 
     current=id;
+    // 主圖與互動區建立完成後，開始計算新頁面的停留時間。
+    startPageTracking(id);
     if(push) history.pushState({page:id},'',`#${id}`);
     setLoading(false);
   }catch(e){
@@ -389,6 +545,14 @@ document.addEventListener('click', (ev)=>{
                  hit.dataset.id === 'back' || hit.classList.contains('back') ||
                  hit.id === 'back' || hit.matches('[data-action="back"]');
 
+  countTrackingClick(hit);
   if(isBack) playBackSfx();
   else playClickSfx();
 }, true);
+
+
+// 使用者關閉分頁、重新整理或離開網站時，送出目前頁面的最後一筆資料。
+// pagehide 比 beforeunload 更適合手機瀏覽器。
+window.addEventListener('pagehide',()=>{
+  endPageTracking();
+},{capture:true});
