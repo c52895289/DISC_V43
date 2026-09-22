@@ -1,0 +1,644 @@
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0}
+body{
+  overflow:hidden;
+  background:#0b0b12;
+  font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;
+}
+#app{
+  width:100vw;
+  height:100dvh;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+}
+/* 以 1024×1536（2:3）原圖比例呈現。
+   桌機/平板優先滿高；手機優先完整顯示整張頁面，絕不裁切左右內容。 */
+.stage{
+  position:relative;
+  width:min(100vw, calc(100dvh * 2 / 3));
+  height:min(100dvh, calc(100vw * 3 / 2));
+  max-width:100vw;
+  max-height:100dvh;
+  aspect-ratio:2/3;
+  flex:0 0 auto;
+  overflow:hidden;
+  isolation:isolate;
+  background:#fff;
+  box-shadow:0 0 40px rgba(0,0,0,.28);
+}
+.page-image{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+  object-fit:fill;
+  user-select:none;
+  -webkit-user-drag:none;
+  opacity:1;
+}
+
+.hotspots{position:absolute;inset:0;z-index:5}
+.hotspot{
+  position:absolute;
+  display:block;
+  padding:0;
+  margin:0;
+  border:0;
+  background:transparent;
+  cursor:pointer;
+  border-radius:14px;
+  outline:none;
+  touch-action:manipulation;
+  transition:transform .12s ease,filter .12s ease,background .12s ease;
+}
+.hotspot:hover{background:rgba(255,255,255,.035);filter:brightness(1.04)}
+.hotspot:active{transform:scale(.965);background:rgba(255,255,255,.08)}
+.hotspot:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.95),0 0 0 6px rgba(53,110,255,.8)}
+.hotspot.back{z-index:10}
+.loading{
+  position:absolute;inset:0;z-index:20;
+  display:grid;place-items:center;pointer-events:none;
+  background:rgba(8,8,14,.08);opacity:0;transition:opacity .18s ease;
+}
+.loading.show{opacity:1}
+.loading span{width:32px;height:32px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 首頁四個手指：使用獨立透明 PNG/WebP 疊圖，四隻共用同一條動畫時間軸。 */
+ .finger-overlays{
+  position:absolute;
+  inset:0;
+  z-index:7;
+  pointer-events:none;
+  display:none;
+  overflow:visible;
+}
+.stage.home-motion .finger-overlays,.stage.page-home .finger-overlays{display:block !important}
+.stage.page-home .finger,
+.stage.home-motion .finger{
+  position:absolute;
+  display:block !important;
+  object-fit:contain;
+  height:auto;
+  max-width:none;
+  margin:0;
+  padding:0;
+  border:0;
+  opacity:1 !important;
+  visibility:visible !important;
+  transform-origin:50% 50%;
+  animation:fingerPulseHome 1.38s ease-in-out infinite !important;
+  will-change:transform;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+/* 依新版首頁四個「查看專屬攻略」手勢重新裁切、重新對位 */
+.finger.tiger{left:40.8203%;top:61.1979%;width:5.6641%;height:auto}
+.finger.peacock{left:88.6719%;top:61.1979%;width:5.6641%;height:auto}
+.finger.koala{left:40.8203%;top:85.4818%;width:5.4688%;height:auto}
+.finger.owl{left:88.6719%;top:85.6120%;width:5.4688%;height:auto}
+@keyframes fingerPulseHome{
+  0%,100%{
+    transform:scale(1.00);
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.16));
+  }
+  45%{
+    transform:scale(1.31);
+    filter:drop-shadow(0 5px 8px rgba(0,0,0,.30));
+  }
+  68%{
+    transform:scale(1.08);
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,.22));
+  }
+}
+
+/* 動物攻略選單頁：只顯示「手指」本體。
+   手指使用從原始 1024×1536 頁面乾淨切出的透明 PNG，
+   三個手指共用同一動畫時間軸，因此會完全同步縮放。
+   不包含右箭頭、按鈕或底下背景圖片。 */
+.menu-finger-overlays{
+  position:absolute;
+  inset:0;
+  z-index:8;
+  pointer-events:none;
+  display:none;
+  overflow:visible;
+}
+.menu-finger-overlays.show{display:block}
+.menu-finger{
+  position:absolute;
+  left:88.58%;
+  width:5.95%;
+  height:auto;
+  display:block;
+  margin:0;
+  padding:0;
+  border:0;
+  object-fit:contain;
+  object-position:center;
+  transform-origin:50% 65%;
+  animation:menuFingerPulse 1.55s ease-in-out infinite;
+  will-change:transform,filter;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.14));
+  user-select:none;
+  -webkit-user-drag:none;
+}
+.menu-finger.zone1{top:46.09%}
+.menu-finger.zone2{top:66.10%}
+.menu-finger.zone3{top:86.02%}
+
+@keyframes menuFingerPulse{
+  0%,100%{
+    transform:scale(1.00);
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.16));
+  }
+  45%{
+    transform:scale(1.22);
+    filter:drop-shadow(0 5px 7px rgba(0,0,0,.28));
+  }
+  68%{
+    transform:scale(1.07);
+    filter:drop-shadow(0 4px 5px rgba(0,0,0,.23));
+  }
+}
+
+/* 四個攻略頁標題列左右愛心：只做合理的縮放＋螢光，不改原圖內容。 */
+.menu-heart-overlays{
+  position:absolute;
+  inset:0;
+  z-index:9;
+  pointer-events:none;
+  display:none;
+  overflow:visible;
+}
+.stage.page-tigerMenu .menu-heart-overlays,
+.stage.page-peacockMenu .menu-heart-overlays,
+.stage.page-koalaMenu .menu-heart-overlays,
+.stage.page-owlMenu .menu-heart-overlays{
+  display:block;
+}
+.menu-heart{
+  position:absolute;
+  top:25.846354%;
+  width:auto;
+  height:auto;
+  display:block;
+  transform-origin:50% 50%;
+  animation:menuHeartPulse 1.55s ease-in-out infinite;
+  will-change:transform,filter;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+.menu-heart.left{left:11.816406%; width:4.589844%}
+.menu-heart.right{left:83.593750%; width:4.492188%}
+.menu-heart.right{animation-delay:.10s}
+
+@keyframes menuHeartPulse{
+  0%,100%{
+    transform:scale(1.00);
+    filter:drop-shadow(0 1px 1px rgba(255,178,45,.25))
+           drop-shadow(0 0 3px rgba(255,180,50,.15));
+  }
+  45%{
+    transform:scale(1.15);
+    filter:brightness(1.08)
+           drop-shadow(0 2px 2px rgba(255,145,25,.35))
+           drop-shadow(0 0 9px rgba(255,175,45,.70));
+  }
+  68%{
+    transform:scale(1.04);
+    filter:brightness(1.03)
+           drop-shadow(0 2px 2px rgba(255,145,25,.30))
+           drop-shadow(0 0 6px rgba(255,175,45,.45));
+  }
+}
+
+
+
+/* 標題專用閃亮特效：只在標題區域內播放，不會縮放、移動或覆蓋整張背景圖。 */
+
+/* 首頁四隻 DISC 動物：圓框鏡面流光。
+   只掃過外圈，不覆蓋動物本體；四個圓框依序錯峰流動。 */
+.animal-mirror-shines{
+  position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden;display:block;
+}
+.animal-shine{
+  position:absolute;display:block;width:20.6%;aspect-ratio:1/1;border-radius:50%;
+  opacity:0;
+  background:conic-gradient(from 210deg,
+    rgba(255,255,255,0) 0deg,
+    rgba(255,255,255,.04) 300deg,
+    rgba(255,255,255,.12) 330deg,
+    rgba(255,255,255,.92) 346deg,
+    rgba(255,239,155,.72) 352deg,
+    rgba(255,255,255,.08) 359deg,
+    rgba(255,255,255,0) 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent 0 88%,#000 89% 95%,transparent 96%);
+  mask:radial-gradient(farthest-side,transparent 0 88%,#000 89% 95%,transparent 96%);
+  animation:animalRingSweep 5.8s ease-in-out infinite;
+  will-change:transform,opacity;
+}
+.animal-shine::after{
+  content:"";position:absolute;inset:3%;border-radius:50%;
+  border:1px solid rgba(255,255,255,.26);
+  box-shadow:0 0 5px rgba(255,255,255,.22),0 0 12px rgba(255,214,72,.18);
+}
+.stage.page-home .animal-shine{opacity:.96}
+.tiger-shine{left:3.79%;top:43.47%;width:22.96%;animation-delay:0s}
+.peacock-shine{left:51.86%;top:43.47%;width:22.96%;animation-delay:.65s}
+.koala-shine{left:3.78%;top:67.92%;width:22.96%;animation-delay:1.30s}
+.owl-shine{left:51.86%;top:67.92%;width:22.96%;animation-delay:1.95s}
+@keyframes animalRingSweep{
+  0%,100%{transform:rotate(-26deg) scale(.985);filter:brightness(1)}
+  18%{transform:rotate(12deg) scale(1);filter:brightness(1.03)}
+  42%{transform:rotate(138deg) scale(1.012);filter:brightness(1.14) drop-shadow(0 0 5px rgba(255,225,120,.26))}
+  60%{transform:rotate(210deg) scale(1);filter:brightness(1.02)}
+}
+
+
+
+/* 首頁「請選擇準增所屬DISC類型」左右三角形：只增加發光，不改原圖位置。 */
+.disc-triangle-glows{
+  position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden;display:none;
+}
+.stage.page-home .disc-triangle-glows{display:block}
+.disc-triangle-glow{
+  position:absolute;
+  width:5.75%;height:3.35%;
+  opacity:.0;
+  transform-origin:50% 52%;
+  clip-path:polygon(50% 100%,0 0,100% 0);
+  background:rgba(255,235,88,.36);
+  filter:blur(2px) drop-shadow(0 0 5px rgba(255,230,70,.95)) drop-shadow(0 0 12px rgba(255,180,35,.62));
+  mix-blend-mode:screen;
+  animation:discTriangleGlow 1.9s ease-in-out infinite;
+  will-change:transform,opacity,filter;
+}
+.disc-triangle-glow::after{
+  content:"";position:absolute;inset:14%;
+  clip-path:polygon(50% 100%,0 0,100% 0);
+  background:rgba(255,255,255,.10);
+}
+.disc-triangle-glow.left{left:10.95%;top:36.10%}
+.disc-triangle-glow.right{left:82.82%;top:36.05%;animation-delay:.42s}
+@keyframes discTriangleGlow{
+  0%,100%{opacity:.08;transform:scale(.94);filter:blur(2px) drop-shadow(0 0 3px rgba(255,230,70,.45))}
+  42%{opacity:.76;transform:scale(1.08);filter:blur(1.4px) drop-shadow(0 0 7px rgba(255,235,85,1)) drop-shadow(0 0 15px rgba(255,180,35,.72))}
+  68%{opacity:.34;transform:scale(1.01);filter:blur(1.8px) drop-shadow(0 0 5px rgba(255,230,70,.75))}
+}
+
+/* 四個地雷區左右警鈴：原圖中的警鈴先移除，再用透明裁切圖疊回，避免雙圖重疊。 */
+.mine-lamp-overlays{
+  position:absolute;inset:0;z-index:10;pointer-events:none;overflow:hidden;display:none;
+}
+.stage.page-tigerMines .mine-lamp-overlays,
+.stage.page-peacockMines .mine-lamp-overlays,
+.stage.page-koalaMines .mine-lamp-overlays,
+.stage.page-owlMines .mine-lamp-overlays{display:block}
+.mine-lamp{
+  position:absolute;
+  display:block;
+  width:7.13%;height:auto;
+  margin:0;padding:0;border:0;
+  transform-origin:50% 84%;
+  will-change:transform,filter;
+  user-select:none;-webkit-user-drag:none;
+  animation:mineLampPulse 1.65s ease-in-out infinite;
+}
+.mine-lamp-left{left:.49%;top:87.76%;animation-delay:0s}
+.mine-lamp-right{left:92.38%;top:87.76%;animation-delay:.18s;transform-origin:50% 84%}
+@keyframes mineLampPulse{
+  0%,100%{transform:rotate(-2deg) scale(1);filter:brightness(1) drop-shadow(0 0 2px rgba(255,90,40,.28)) drop-shadow(0 0 4px rgba(255,210,80,.18))}
+  28%{transform:rotate(3.5deg) scale(1.015);filter:brightness(1.08) drop-shadow(0 0 4px rgba(255,90,40,.48)) drop-shadow(0 0 10px rgba(255,210,80,.46))}
+  50%{transform:rotate(-4deg) scale(1.025);filter:brightness(1.15) drop-shadow(0 0 5px rgba(255,80,30,.62)) drop-shadow(0 0 14px rgba(255,220,90,.58))}
+  72%{transform:rotate(2deg) scale(1.01);filter:brightness(1.06) drop-shadow(0 0 4px rgba(255,90,40,.42)) drop-shadow(0 0 9px rgba(255,210,80,.38))}
+}
+
+/* 引導增員邀約頁：專屬「引導流光」效果。
+   只在四張邀約頁出現，控制在標題與卡片邊緣，不干擾閱讀。 */
+.mission-fx{
+  position:absolute;
+  inset:0;
+  z-index:26;
+  pointer-events:none;
+  overflow:hidden;
+  display:none;
+}
+.stage.page-tigerMission .mission-fx,
+.stage.page-peacockMission .mission-fx,
+.stage.page-koalaMission .mission-fx,
+.stage.page-owlMission .mission-fx{display:block}
+
+.mission-title-sheen{
+  position:absolute;
+  left:12%;
+  top:7%;
+  width:68%;
+  height:13%;
+  opacity:.0;
+  transform:translateX(-115%) skewX(-18deg);
+  background:linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255,255,255,0) 34%,
+    rgba(255,255,255,.28) 47%,
+    rgba(255,244,180,.62) 50%,
+    rgba(255,255,255,.22) 54%,
+    rgba(255,255,255,0) 68%,
+    transparent 100%
+  );
+  filter:blur(1px);
+  animation:missionTitleSweep 5.4s ease-in-out infinite;
+}
+@keyframes missionTitleSweep{
+  0%,18%{transform:translateX(-115%) skewX(-18deg);opacity:0}
+  28%{opacity:.52}
+  49%{transform:translateX(115%) skewX(-18deg);opacity:.0}
+  100%{transform:translateX(115%) skewX(-18deg);opacity:0}
+}
+
+.mission-glint{
+  position:absolute;
+  width:1.7%;
+  aspect-ratio:1;
+  opacity:0;
+  background:
+    linear-gradient(90deg,transparent 40%,rgba(255,255,255,.95) 47%,#fff 50%,rgba(255,255,255,.95) 53%,transparent 60%),
+    linear-gradient(0deg,transparent 40%,rgba(255,255,255,.95) 47%,#fff 50%,rgba(255,255,255,.95) 53%,transparent 60%);
+  filter:drop-shadow(0 0 6px rgba(255,220,110,.62));
+  animation:missionGlint 4.4s ease-in-out infinite;
+}
+.mission-glint.g1{left:14%;top:6.3%;animation-delay:.2s}
+.mission-glint.g2{left:77%;top:9.5%;animation-delay:1.7s}
+.mission-glint.g3{left:48%;top:20.2%;animation-delay:3.0s}
+@keyframes missionGlint{
+  0%,70%,100%{opacity:0;transform:scale(.45) rotate(0deg)}
+  78%{opacity:.72;transform:scale(1) rotate(45deg)}
+  88%{opacity:.08;transform:scale(.72) rotate(45deg)}
+}
+
+.mission-card-pulse{
+  position:absolute;
+  width:3.2%;
+  aspect-ratio:1;
+  border-radius:50%;
+  opacity:0;
+  border:2px solid rgba(255,255,255,.82);
+  box-shadow:0 0 0 2px rgba(255,215,100,.14),0 0 12px rgba(255,220,120,.40);
+  transform:scale(.55);
+  animation:missionCardPulse 4.9s ease-in-out infinite;
+}
+.mission-card-pulse.p1{left:46.2%;top:26.0%;animation-delay:.0s}
+.mission-card-pulse.p2{left:94.0%;top:26.0%;animation-delay:.7s}
+.mission-card-pulse.p3{left:46.2%;top:48.3%;animation-delay:1.4s}
+.mission-card-pulse.p4{left:94.0%;top:48.3%;animation-delay:2.1s}
+.mission-card-pulse.p5{left:46.2%;top:70.7%;animation-delay:2.8s}
+.mission-card-pulse.p6{left:94.0%;top:70.7%;animation-delay:3.5s}
+@keyframes missionCardPulse{
+  0%,72%,100%{opacity:0;transform:scale(.55)}
+  80%{opacity:.58;transform:scale(1)}
+  88%{opacity:.12;transform:scale(.78)}
+}
+
+@media (prefers-reduced-motion: reduce){
+  .mission-title-sheen,.mission-glint,.mission-card-pulse{animation:none !important;opacity:0 !important}
+
+  .animal-shine::after{animation:none}
+}
+
+.sparkle-overlay{
+  position:absolute;
+  z-index:25;
+  pointer-events:none;
+  overflow:hidden;
+  display:block;
+  left:8%; top:3%; width:70%; height:22%;
+  opacity:1;
+  clip-path:inset(0 round 2%);
+}
+/* 首頁：依新首頁主標題位置重新裁切閃亮特效範圍 */
+.stage.page-home .sparkle-overlay{
+  left:10%; top:5%; width:80%; height:25%;
+}
+/* 新版攻略／線索頁：依附件版面重新裁切標題特效範圍 */
+.stage.page-tigerMenu .sparkle-overlay,
+.stage.page-peacockMenu .sparkle-overlay,
+.stage.page-koalaMenu .sparkle-overlay,
+.stage.page-owlMenu .sparkle-overlay{
+  left:7%; top:7%; width:87%; height:21%;
+}
+.stage.page-tigerClues .sparkle-overlay,
+.stage.page-peacockClues .sparkle-overlay,
+.stage.page-koalaClues .sparkle-overlay,
+.stage.page-owlClues .sparkle-overlay{
+  left:7%; top:8%; width:84%; height:19%;
+}
+.stage.page-tigerMines .sparkle-overlay,
+.stage.page-tigerMission .sparkle-overlay,
+.stage.page-peacockMines .sparkle-overlay,
+.stage.page-peacockMission .sparkle-overlay,
+.stage.page-koalaMines .sparkle-overlay,
+.stage.page-koalaMission .sparkle-overlay,
+.stage.page-owlMines .sparkle-overlay,
+.stage.page-owlMission .sparkle-overlay{
+  left:8%; top:3%; width:70%; height:22%;
+}
+.sparkle{
+  position:absolute;
+  width:4.8%;
+  aspect-ratio:1;
+  opacity:0;
+  transform:scale(.35) rotate(0deg);
+  background:linear-gradient(90deg,transparent 42%,rgba(255,255,255,.98) 46%,#fff 50%,rgba(255,255,255,.98) 54%,transparent 58%),
+             linear-gradient(0deg,transparent 42%,rgba(255,255,255,.98) 46%,#fff 50%,rgba(255,255,255,.98) 54%,transparent 58%);
+  filter:drop-shadow(0 0 3px rgba(255,255,255,.95)) drop-shadow(0 0 7px rgba(255,214,72,.85));
+  animation:twinkle 1.65s ease-in-out infinite;
+}
+.sparkle::before,
+.sparkle::after{
+  content:"";
+  position:absolute;
+  inset:20%;
+  background:#fff;
+  transform:rotate(45deg);
+  filter:blur(.2px);
+}
+.sparkle::after{transform:rotate(-45deg)}
+.sparkle.s1{left:5%;top:35%;animation-delay:0s}
+.sparkle.s2{left:22%;top:8%;animation-delay:.32s}
+.sparkle.s3{left:42%;top:55%;animation-delay:.66s}
+.sparkle.s4{left:61%;top:15%;animation-delay:.18s}
+.sparkle.s5{left:76%;top:48%;animation-delay:.82s}
+.sparkle.s6{left:89%;top:5%;animation-delay:.48s}
+.sparkle.s7{left:34%;top:78%;animation-delay:1.02s}
+.sparkle.s8{left:68%;top:76%;animation-delay:1.25s}
+@keyframes twinkle{
+  0%,100%{opacity:0;transform:scale(.28) rotate(0deg)}
+  18%{opacity:1;transform:scale(.72) rotate(12deg)}
+  35%{opacity:1;transform:scale(1.18) rotate(25deg)}
+  52%{opacity:.2;transform:scale(.48) rotate(38deg)}
+  70%{opacity:0;transform:scale(.22) rotate(55deg)}
+}
+/* 一道柔和的斜向亮光：改成橢圓光暈，避免掃光結尾出現明顯矩形/尖角邊緣 */
+.sparkle-overlay::before{
+  content:"";
+  position:absolute;
+  top:-55%;
+  left:-32%;
+  width:24%;
+  height:210%;
+  border-radius:50%;
+  transform:rotate(24deg) translateX(-320%);
+  background:radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,.92) 0%,
+    rgba(255,255,255,.58) 18%,
+    rgba(255,255,255,.20) 38%,
+    rgba(255,255,255,.06) 56%,
+    transparent 74%
+  );
+  filter:blur(2.2px);
+  mix-blend-mode:screen;
+  animation:titleSweep 2.8s ease-in-out infinite;
+  will-change:transform,opacity;
+}
+@keyframes titleSweep{
+  0%,28%{transform:rotate(24deg) translateX(-320%);opacity:0}
+  36%{opacity:.78}
+  58%{transform:rotate(24deg) translateX(620%);opacity:.78}
+  66%{opacity:0}
+  72%,100%{transform:rotate(24deg) translateX(620%);opacity:0}
+}
+
+/* 頁面切換 */
+.page-enter{animation:pageIn .32s cubic-bezier(.2,.75,.25,1)}
+@keyframes pageIn{from{opacity:.25;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+
+.music-control{
+  position:absolute;z-index:30;right:2.2%;top:1.4%;width:7.5%;aspect-ratio:1;
+  border:2px solid #111;border-radius:50%;background:rgba(255,255,255,.9);color:#111;
+  font-size:clamp(12px,2.1vw,22px);cursor:pointer;box-shadow:0 2px 0 #111;touch-action:manipulation;
+  display:grid;place-items:center;opacity:1;
+}
+.music-control:active{transform:scale(.9)}
+.music-control.off{opacity:.58}
+
+@media (max-width:480px){
+  #app{padding:0}
+  .stage{width:100vw;max-width:100vw;max-height:100dvh}
+  .hotspot{border-radius:10px}
+}
+@media (max-height:620px){
+  .stage{width:min(100vw,calc(100dvh * 2 / 3));height:min(100dvh,calc(100vw * 3 / 2));max-width:100vw;max-height:100dvh}
+}
+@media (prefers-reduced-motion:reduce){
+  .sparkle,.page-enter{animation:none!important}
+  .hotspot{transition:none}
+}
+
+
+/* 首頁四張 DISC 角色卡：進入首頁時只做一次很輕的浮凸提示，
+   不改變原始圖片尺寸與內容。 */
+.stage.page-home .hotspot{
+  animation:homeCardPop 1.05s cubic-bezier(.2,.8,.2,1) 1;
+  transform-origin:center center;
+}
+@keyframes homeCardPop{
+  0%{filter:brightness(1);transform:scale(.985)}
+  45%{filter:brightness(1.045) drop-shadow(0 5px 7px rgba(255,255,255,.18));transform:scale(1.012)}
+  72%{filter:brightness(1.015);transform:scale(1.002)}
+  100%{filter:brightness(1);transform:scale(1)}
+}
+
+/* 音樂關閉時：不顯示文字，改以醒目的紅色斜線表示。 */
+.music-control.off{
+  opacity:1;
+  color:#e00012;
+  border-color:#e00012;
+  background:rgba(255,255,255,.96);
+  box-shadow:0 2px 0 #9b0010;
+}
+.music-control.off::after{
+  content:"";
+  position:absolute;
+  left:12%;
+  top:48%;
+  width:76%;
+  height:3px;
+  border-radius:3px;
+  background:#e00012;
+  box-shadow:0 0 2px rgba(224,0,18,.35);
+  transform:rotate(-45deg);
+  transform-origin:center;
+  animation:musicOffSlash .16s ease-out both;
+}
+@keyframes musicOffSlash{
+  from{opacity:0;transform:rotate(-45deg) scaleX(.55)}
+  to{opacity:1;transform:rotate(-45deg) scaleX(1)}
+}
+
+
+
+
+/* V35：首頁「請選擇準增所屬DISC類型」首次載入逐字起伏。
+   使用從首頁原圖重新裁切的透明字元，避免字型重繪造成字體不一致。
+   只播放一次，完成後移除 overlay。 */
+.first-disc-text-wave{
+  position:absolute;
+  inset:0;
+  z-index:12;
+  pointer-events:none;
+  display:none;
+  overflow:visible;
+}
+.stage.first-home-wave.page-home .first-disc-text-wave{display:block}
+.first-disc-text-wave::before{
+  content:"";
+  position:absolute;
+  left:20.507813%;
+  top:38.476563%;
+  width:60.253906%;
+  height:5.989583%;
+  background:#fef6da;
+  z-index:-1;
+  pointer-events:none;
+}
+.first-disc-char{
+  position:absolute;
+  display:block;
+  height:auto;
+  opacity:0;
+  transform-origin:50% 100%;
+  animation:discCharWave .42s cubic-bezier(.22,.8,.25,1) both;
+  will-change:transform,opacity,filter;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+/* 字元依首頁原圖實際裁切位置排列，與原文字完全重合 */
+.first-disc-char.c0{left:20.703125%;top:39.062500%;width:4.394531%}
+.first-disc-char.c1{left:25.390625%;top:39.062500%;width:4.882813%}
+.first-disc-char.c2{left:30.273438%;top:39.062500%;width:4.882813%}
+.first-disc-char.c3{left:34.863281%;top:39.062500%;width:4.980469%}
+.first-disc-char.c4{left:39.648438%;top:39.062500%;width:4.589844%}
+.first-disc-char.c5{left:43.554688%;top:39.062500%;width:4.980469%}
+.first-disc-char.c6{left:48.730469%;top:39.062500%;width:4.394531%}
+.first-disc-char.c7{left:55.273438%;top:39.062500%;width:3.906250%}
+.first-disc-char.c8{left:59.375000%;top:39.062500%;width:1.367188%}
+.first-disc-char.c9{left:61.914063%;top:39.062500%;width:3.515625%}
+.first-disc-char.c10{left:65.625000%;top:39.062500%;width:3.710938%}
+.first-disc-char.c11{left:69.921875%;top:39.062500%;width:4.785156%}
+.first-disc-char.c12{left:74.980469%;top:39.062500%;width:4.785156%}
+
+@keyframes discCharWave{
+  0%{opacity:0;transform:translateY(18%) scale(.96);filter:brightness(1)}
+  35%{opacity:1;transform:translateY(-11%) scale(1.055);filter:brightness(1.10) drop-shadow(0 0 5px rgba(255,255,255,.42))}
+  62%{opacity:1;transform:translateY(2%) scale(1.01);filter:brightness(1.03)}
+  100%{opacity:1;transform:translateY(0) scale(1);filter:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .first-disc-char{animation:none!important;opacity:1!important;transform:none!important}
+}
