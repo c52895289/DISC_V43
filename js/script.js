@@ -120,6 +120,54 @@ function getAnonymousDeviceId(){
 
 const TRACKING_DEVICE_ID = getAnonymousDeviceId();
 
+/* 背景 IP 縣市推估：不請求 GPS、不顯示視窗、不儲存完整 IP。
+   第三方 ipwho.is 會接收訪客的公開 IP；服務失敗時保留「無法辨識」。 */
+let trackingRegion = '無法辨識';
+let trackingCity = '';
+
+function discMapTaiwanRegion(city, subdivision){
+  const raw = `${city || ''} ${subdivision || ''}`.toLowerCase()
+    .replace(/[臺]/g, '台').replace(/[-_]/g, ' ');
+  const groups = [
+    ['台北', /台北|新北|基隆|宜蘭|花蓮|taipei|new taipei|keelung|yilan|ilan|hualien/],
+    ['桃竹', /桃園|新竹|taoyuan|hsinchu/],
+    ['中嘉', /台中|嘉義|苗栗|彰化|南投|雲林|taichung|chiayi|miaoli|changhua|nantou|yunlin/],
+    ['台南', /台南|tainan/],
+    ['高屏', /高雄|屏東|台東|kaohsiung|pingtung|taitung/],
+    ['離島', /澎湖|金門|連江|馬祖|penghu|kinmen|lienchiang|matsu/]
+  ];
+  for(const [name, pattern] of groups){
+    if(pattern.test(raw)) return name;
+  }
+  return '無法辨識';
+}
+
+async function discResolveRegion(){
+  if(typeof fetch !== 'function') return;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(()=>controller.abort(), 3500) : null;
+  try{
+    const response = await fetch('https://ipwho.is/', {
+      method:'GET',
+      cache:'no-store',
+      ...(controller ? {signal:controller.signal} : {})
+    });
+    if(!response.ok) return;
+    const info = await response.json();
+    if(info.success === false || String(info.country_code || '').toUpperCase() !== 'TW') return;
+    const region = discMapTaiwanRegion(info.city, info.region);
+    trackingRegion = region;
+    trackingCity = String(info.city || info.region || '').slice(0,80);
+  }catch(e){
+    // 地理位置查詢失敗不影響網站互動或原本使用追蹤。
+  }finally{
+    if(timeout !== null) clearTimeout(timeout);
+  }
+}
+// 非同步執行，不阻擋首頁、音效、動畫或按鈕。
+discResolveRegion();
+
+
 function getDeviceType(){
   const ua = navigator.userAgent || '';
   const isTablet =
@@ -145,9 +193,7 @@ function getTaiwanParts(date = new Date()){
 
 function getReportDate(){
   const p = getTaiwanParts();
-  const hour = Number(p.hour);
   const d = new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)));
-  if(hour < 6) d.setUTCDate(d.getUTCDate()-1);
   return `${d.getUTCFullYear()}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${String(d.getUTCDate()).padStart(2,'0')}`;
 }
 
@@ -187,7 +233,10 @@ function sendTrackingData(){
     clicks:String(trackingClicks),
     loadTime:getLoadTime(),
     duration:formatDuration(Date.now()-trackingStartedAt),
-    deviceId:TRACKING_DEVICE_ID
+    deviceId:TRACKING_DEVICE_ID,
+    region:trackingRegion,
+    // Apps Script 優先解析 city；此處傳六區標準名稱，避免英文縣市名稱造成辨識失敗。
+    city:trackingRegion === '無法辨識' ? '' : trackingRegion
   });
 
   try{
