@@ -1,103 +1,66 @@
 
-const IMG = document.getElementById('pageImage');
+let IMG = document.getElementById('pageImage');
 const HOTSPOTS = document.getElementById('hotspots');
 const STAGE = document.getElementById('stage');
 const LOADING = document.getElementById('loading');
-const MENU_FINGERS = document.getElementById('menuFingerOverlays');
-const MINE_LAMPS = document.getElementById('mineLampOverlays');
 const BGM = document.getElementById('bgm');
 const CLICK = document.getElementById('clickSfx');
 const BACK_CLICK = document.getElementById('backSfx');
 const MUSIC = document.getElementById('musicControl');
-let audioReady = false;
 let musicOn = false;
-let musicManuallyOff = false;
+
+const HOME = '01';
+const REPLACEMENT_ART = new Set(['04', '05', '20']);
+
+function spot(label, x, y, w, h, to){
+  return {label, x, y, w, h, to};
+}
+
+function page(number, alt, back, spots = []){
+  const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
+  return {img:`assets/${artwork}.webp`, alt, back, spots};
+}
 
 const PAGES = {
-  home:{
-    img:'assets/home.webp?v=43',
-    alt:'DISC 增員攻心術首頁',
-    spots:[
-      {label:'進入 D 型老虎攻略',x:3.5,y:45.2,w:45.8,h:21.5,to:'tigerMenu'},
-      {label:'進入 I 型孔雀攻略',x:50.8,y:45.2,w:45.8,h:21.5,to:'peacockMenu'},
-      {label:'進入 S 型無尾熊攻略',x:3.5,y:67.5,w:45.8,h:21.5,to:'koalaMenu'},
-      {label:'進入 C 型貓頭鷹攻略',x:50.8,y:67.5,w:45.8,h:21.5,to:'owlMenu'}
-    ]
-  },
-  tigerMenu:{
-    img:'assets/tiger_menu.webp?v=43',alt:'D 型老虎攻略',back:'home',
-    spots:[
-      {label:'老虎任務解鎖',x:2,y:29.0,w:96,h:22.5,to:'tigerMission'},
-      {label:'老虎線索辨識',x:2,y:51.8,w:96,h:21.5,to:'tigerClues'},
-      {label:'老虎地雷區',x:2,y:74.0,w:96,h:22.0,to:'tigerMines'}
-    ]
-  },
-  tigerClues:{img:'assets/tiger_clues.webp?v=43',alt:'D 型老虎線索辨識',back:'tigerMenu'},
-  tigerMines:{img:'assets/tiger_mines.webp?v=43',alt:'D 型老虎地雷區',back:'tigerMenu'},
-  tigerMission:{img:'assets/tiger_mission.webp?v=43',alt:'D 型老虎任務解鎖',back:'tigerMenu'},
-
-  peacockMenu:{
-    img:'assets/peacock_menu.webp?v=43',alt:'I 型孔雀攻略',back:'home',
-    spots:[
-      {label:'孔雀任務解鎖',x:2,y:29.0,w:96,h:22.5,to:'peacockMission'},
-      {label:'孔雀線索辨識',x:2,y:51.8,w:96,h:21.5,to:'peacockClues'},
-      {label:'孔雀地雷區',x:2,y:74.0,w:96,h:22.0,to:'peacockMines'}
-    ]
-  },
-  peacockClues:{img:'assets/peacock_clues.webp?v=43',alt:'I 型孔雀線索辨識',back:'peacockMenu'},
-  peacockMines:{img:'assets/peacock_mines.webp?v=43',alt:'I 型孔雀地雷區',back:'peacockMenu'},
-  peacockMission:{img:'assets/peacock_mission.webp?v=43',alt:'I 型孔雀任務解鎖',back:'peacockMenu'},
-
-  koalaMenu:{
-    img:'assets/koala_menu.webp?v=43',alt:'S 型無尾熊攻略',back:'home',
-    spots:[
-      {label:'無尾熊任務解鎖',x:2,y:29.0,w:96,h:22.5,to:'koalaMission'},
-      {label:'無尾熊線索辨識',x:2,y:51.8,w:96,h:21.5,to:'koalaClues'},
-      {label:'無尾熊地雷區',x:2,y:74.0,w:96,h:22.0,to:'koalaMines'}
-    ]
-  },
-  koalaClues:{img:'assets/koala_clues.webp?v=43',alt:'S 型無尾熊線索辨識',back:'koalaMenu'},
-  koalaMines:{img:'assets/koala_mines.webp?v=43',alt:'S 型無尾熊地雷區',back:'koalaMenu'},
-  koalaMission:{img:'assets/koala_mission.webp?v=43',alt:'S 型無尾熊任務解鎖',back:'koalaMenu'},
-
-  owlMenu:{
-    img:'assets/owl_menu.webp?v=43',alt:'C 型貓頭鷹攻略',back:'home',
-    spots:[
-      {label:'貓頭鷹任務解鎖',x:2,y:29.0,w:96,h:22.5,to:'owlMission'},
-      {label:'貓頭鷹線索辨識',x:2,y:51.8,w:96,h:21.5,to:'owlClues'},
-      {label:'貓頭鷹地雷區',x:2,y:74.0,w:96,h:22.0,to:'owlMines'}
-    ]
-  },
-  owlClues:{img:'assets/owl_clues.webp?v=43',alt:'C 型貓頭鷹線索辨識',back:'owlMenu'},
-  owlMines:{img:'assets/owl_mines.webp?v=43',alt:'C 型貓頭鷹地雷區',back:'owlMenu'},
-  owlMission:{img:'assets/owl_mission.webp?v=43',alt:'C 型貓頭鷹任務解鎖',back:'owlMenu'}
+  '01': page('01', 'DISC 增員攻心術首頁選單', null, [
+    spot('增員邀約話術', 2.4, 45.8, 47.1, 23.4, '02'),
+    spot('四型線索辨識', 50.8, 45.8, 47.1, 23.4, '03/clues'),
+    spot('四型地雷', 2.4, 70, 47.1, 23.4, '03/mines'),
+    spot('卓越贏家班開班時間', 50.8, 70, 47.1, 23.4, '20')
+  ]),
+  '02': page('02', '請選擇邀約切入主題', HOME, [
+    spot('DISC轉職族群篇', 2, 19.4, 96, 31.4, '03/career'),
+    spot('DISC六大面向篇', 2, 52.2, 96, 31.1, '03/aspects')
+  ]),
+  '20': page('20', '卓越贏家班開班時間', HOME)
 };
 
-/* =========================
-   V43 自訂網站使用追蹤
-   V43 → Google Apps Script → Google Sheets
-   ========================= */
+const DISC_TYPES = [
+  {label:'D 型老虎', x:2.1, y:16.4},
+  {label:'I 型孔雀', x:50.6, y:16.4},
+  {label:'S 型無尾熊', x:2.1, y:51.7},
+  {label:'C 型貓頭鷹', x:50.6, y:51.7}
+];
+
+const TOPICS = [
+  {id:'career', from:'02', title:'DISC轉職族群篇', start:4},
+  {id:'aspects', from:'02', title:'DISC六大面向篇', start:8},
+  {id:'clues', from:HOME, title:'四型線索辨識', start:12},
+  {id:'mines', from:HOME, title:'四型地雷', start:16}
+];
+
+for(const {id, from, title, start} of TOPICS){
+  const menu = `03/${id}`;
+  const choices = DISC_TYPES.map(({label, x, y}, index)=>{
+    const number = String(start + index).padStart(2, '0');
+    PAGES[number] = page(number, `${title}：${label}`, menu);
+    return spot(label, x, y, 47.3, 34.4, number);
+  });
+  PAGES[menu] = page('03', `${title}：請選擇 DISC 類型`, from, choices);
+}
+
+// DISC_V43 沿用正式使用追蹤與六大地區分類。
 const TRACKING_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwE56cuQuB6jQen-d9Dhp87f9nGNhxbMbleL9roRd-scPvbfJ1jwij3JxrtOJ_-i58F/exec';
-
-const TRACKING_PAGE_NAMES = {
-  home:'首頁',
-  tigerMenu:'D型攻略',
-  peacockMenu:'I型攻略',
-  koalaMenu:'S型攻略',
-  owlMenu:'C型攻略',
-  tigerMission:'D型引導增員邀約',
-  tigerClues:'D型線索辨識',
-  tigerMines:'D型地雷區',
-  peacockMission:'I型引導增員邀約',
-  peacockClues:'I型線索辨識',
-  peacockMines:'I型地雷區',
-  koalaMission:'S型引導增員邀約',
-  koalaClues:'S型線索辨識',
-  koalaMines:'S型地雷區',
-  owlMission:'C型引導增員邀約',
-  owlClues:'C型線索辨識',
-  owlMines:'C型地雷區'
-};
 
 const TRACKING_STORAGE_KEY = 'DISC_V43_ANONYMOUS_DEVICE_ID';
 
@@ -227,7 +190,7 @@ function sendTrackingData(){
 
   const payload = new URLSearchParams({
     reportDate:getReportDate(),
-    page:TRACKING_PAGE_NAMES[trackingPageId] || trackingPageId,
+    page:trackingPageId === HOME ? '首頁' : PAGES[trackingPageId].alt,
     userName:'',
     device:getDeviceType(),
     clicks:String(trackingClicks),
@@ -274,22 +237,23 @@ function countTrackingClick(target){
   }
 }
 
-
 let current = null;
+let homeIntroSeen = false;
 let navToken = 0;
-let firstLoadWaveShown = false;
 
 function pct(v){return `${v}%`;}
 
-function addSpot(spot, isBack=false){
+function addSpot(spot){
   const b=document.createElement('button');
   b.type='button';
-  b.className='hotspot'+(isBack?' back':'');
+  b.className='hotspot';
   b.setAttribute('aria-label',spot.label);
   b.style.left=pct(spot.x);
   b.style.top=pct(spot.y);
   b.style.width=pct(spot.w);
   b.style.height=pct(spot.h);
+  b.addEventListener('pointerenter', event=>{ if (event.pointerType === 'mouse') prefetchPage(spot.to); });
+  b.addEventListener('focus', ()=>{ if (b.matches(':focus-visible')) prefetchPage(spot.to); });
   b.addEventListener('click',()=>go(spot.to));
   HOTSPOTS.appendChild(b);
 }
@@ -297,27 +261,74 @@ function addSpot(spot, isBack=false){
 function renderSpots(page){
   HOTSPOTS.innerHTML='';
   if(page.back){
-    addSpot({label:'返回上一層',x:1.5,y:.8,w:20,h:6.8,to:page.back},true);
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'hotspot back';
+    back.setAttribute('aria-label', '返回上一層');
+    const arrow = document.createElement('span');
+    arrow.className = 'back-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '‹';
+    back.append(arrow, 'BACK');
+    back.addEventListener('click', ()=>go(page.back));
+    HOTSPOTS.appendChild(back);
   }
   (page.spots||[]).forEach(s=>addSpot(s));
+  if(page.back){
+    const home = document.createElement('button');
+    home.type = 'button';
+    home.className = 'hotspot return-home';
+    home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v12h4v-6h4v6h4V9"/></svg>回到首頁';
+    home.addEventListener('click', ()=>go(HOME));
+    HOTSPOTS.appendChild(home);
+  }
 }
 
 function setLoading(show){
   LOADING.classList.toggle('show',show);
 }
 
-function loadImage(src, token){
-  return new Promise((resolve,reject)=>{
-    const im=new Image();
-    im.decoding='async';
-    im.onload=()=>{ if(token===navToken) resolve(); else reject(new Error('stale')); };
-    im.onerror=reject;
-    im.src=src;
+// Retain a few decoded pages so returning to a menu can reuse the same image.
+const pageImages = new Map();
+const MAX_CACHED_IMAGES = 5;
+
+function loadImage(src, priority = 'high'){
+  let entry = pageImages.get(src);
+  if (entry) {
+    if (priority === 'high') entry.image.fetchPriority = 'high';
+    pageImages.delete(src);
+    pageImages.set(src, entry);
+    return entry.ready;
+  }
+
+  const image = IMG.getAttribute('src') === src ? IMG : new Image();
+  image.decoding = 'async';
+  image.fetchPriority = priority;
+  if (image !== IMG) image.src = src;
+
+  entry = {image, ready: image.decode().then(()=>image)};
+  pageImages.set(src, entry);
+  entry.ready.catch(()=>{
+    if (pageImages.get(src) === entry) pageImages.delete(src);
   });
+  if (pageImages.size > MAX_CACHED_IMAGES) pageImages.delete(pageImages.keys().next().value);
+  return entry.ready;
 }
 
+function prefetchPage(id){
+  const connection = navigator.connection;
+  if (connection?.saveData || /^(slow-)?2g$|^3g$/.test(connection?.effectiveType ?? '')) return;
+  loadImage(PAGES[id].img, 'low').catch(()=>{});
+}
 
-const MUSIC_SRC = 'audio/bgm.mp3?v=43';
+function warmNextMenu(id){
+  const next = id === HOME ? '02' : id === '02' ? '03/career' : null;
+  if (!next) return;
+  const warm = ()=>{ if (current === id) prefetchPage(next); };
+  if ('requestIdleCallback' in window) requestIdleCallback(warm);
+  else setTimeout(warm, 350);
+}
+
 
 const CLICK_SFX = 'audio/click.wav?v=43';
 const BACK_SFX = 'audio/back.wav?v=43';
@@ -327,10 +338,6 @@ let sfxCtx = null;
 let clickBuffer = null;
 let backBuffer = null;
 let sfxDecodePromise = null;
-
-function showMusicControl(){
-  MUSIC.hidden=false;
-}
 
 function getSfxContext(){
   if(sfxCtx) return sfxCtx;
@@ -398,210 +405,97 @@ function scheduleSfxPreload(){
 }
 scheduleSfxPreload();
 
-async function ensureMusic(autoplay=true){
-  showMusicControl();
-  if(!BGM.src){
-    BGM.volume = 0.18;
-    BGM.preload = 'none';
-    BGM.autoplay = true;
-    BGM.src = MUSIC_SRC;
-    BGM.load();
-  }
-  if(autoplay){
-    try{
-      await BGM.play();
-      audioReady=true;
-      musicOn=true;
-      musicManuallyOff=false;
-      MUSIC.classList.remove('off');
-      MUSIC.setAttribute('aria-label','關閉背景音樂');
-    }catch(e){
-      // 瀏覽器若封鎖有聲自動播放，不把它誤判成「使用者關閉音樂」。
-      audioReady = BGM.readyState >= 2;
-      if(!musicManuallyOff){
-        MUSIC.classList.remove('off');
-        MUSIC.setAttribute('aria-label','播放背景音樂');
-      }
-    }
-  }
-}
-
 MUSIC.addEventListener('click',async(e)=>{
   e.stopPropagation();
-  showMusicControl();
   if(BGM.paused){
-    await ensureMusic(true);
+    try{
+      await BGM.play();
+    }catch(e){
+      return;
+    }
   }else{
     BGM.pause();
-    musicOn=false;
-    musicManuallyOff=true;
-    MUSIC.classList.add('off');
-    MUSIC.setAttribute('aria-label','開啟背景音樂');
   }
+  musicOn = !BGM.paused;
+  MUSIC.classList.toggle('off', !musicOn);
+  MUSIC.setAttribute('aria-label', musicOn ? '關閉背景音樂' : '開啟背景音樂');
 });
 
-// 首頁載入立即顯示音符並嘗試自動播放。
-// 注意：Chrome/手機瀏覽器若禁止「有聲自動播放」，瀏覽器本身會擋住 play()；
-// 此時第一次點擊頁面或音符即可立即補播。
-showMusicControl();
-BGM.autoplay = true;
-const startMusicAfterFirstPaint = ()=>{
-  window.setTimeout(()=>ensureMusic(true), 1000);
-};
-if('requestIdleCallback' in window) requestIdleCallback(startMusicAfterFirstPaint,{timeout:1400});
-else requestAnimationFrame(startMusicAfterFirstPaint);
-
-document.addEventListener('pointerdown',()=>{
-  if(BGM.paused) ensureMusic(true);
-},{once:true,passive:true});
-
-
-async function go(id, push=true){
-  if(!PAGES[id] || id===current) return;
-  // 離開上一頁時先結算該頁的點擊與停留時間。
-  if(current !== null) endPageTracking();
-  const token=++navToken;
-  const page=PAGES[id];
-  const firstRender = current === null;
-
-  // 先切換頁面 class 與特效，再等待大圖；如此手指／流光／警鈴在該頁開始載入時就立刻啟動。
-  [...STAGE.classList].filter(c=>c.startsWith('page-')).forEach(c=>STAGE.classList.remove(c));
-  STAGE.classList.remove('home-motion','home-pop-once','page-enter');
-  STAGE.classList.add(`page-${id}`);
-  STAGE.classList.toggle('sparkle-on',true);
-
-  const menuMatch = id.match(/^(tiger|peacock|koala|owl)Menu$/);
-  const mineMatch = id.match(/^(tiger|peacock|koala|owl)Mines$/);
-
-  // 攻略頁手指：先指定 src、先顯示，再等主頁圖，避免動畫晚一拍。
-  MENU_FINGERS.classList.toggle('show', !!menuMatch);
-  if(menuMatch){
-    const fingers = MENU_FINGERS.querySelectorAll('.menu-finger');
-    fingers.forEach((el, i)=>{
-      el.src = `assets/menu_hand_clean_${i+1}.webp?v=43`;
-    });
-    const heartOverlay = document.getElementById('menuHeartOverlays');
-    if(heartOverlay){
-      heartOverlay.querySelectorAll('.menu-heart[data-src]').forEach(el=>{
-        el.setAttribute('src', el.dataset.src);
-      });
-    }
+async function go(id, push = true){
+  const token = ++navToken;
+  if(id === current){
+    setLoading(false);
+    return;
   }
-
-  // 四個地雷區：主圖載入同時先把左右警鈴 overlay 放好，動畫從頁面切換瞬間開始。
-  MINE_LAMPS.classList.toggle('show', !!mineMatch);
-  if(mineMatch){
-    const key=mineMatch[1];
-    const left=MINE_LAMPS.querySelector('.mine-lamp-left');
-    const right=MINE_LAMPS.querySelector('.mine-lamp-right');
-    left.src=`assets/${key}_mines_left_lamp.webp?v=43`;
-    right.src=`assets/${key}_mines_right_lamp.webp?v=43`;
-  }
-
-  if(id === 'home'){
-    STAGE.classList.add('home-motion');
-    STAGE.classList.remove('home-pop-once');
-    void STAGE.offsetWidth;
-    STAGE.classList.add('home-pop-once');
-  }
-
-  if(!firstRender) setLoading(true);
+  const page = PAGES[id];
   try{
-    if(!firstRender){
-      IMG.src=page.img;
-      IMG.alt=page.alt;
-      await loadImage(page.img,token);
-      if(token!==navToken)return;
-    }else{
-      IMG.src=page.img;
-      IMG.alt=page.alt;
-      if(!(IMG.complete && IMG.naturalWidth)) loadImage(page.img,token).catch(()=>{});
+    setLoading(true);
+    const image = await loadImage(page.img);
+    if (token !== navToken) return;
+    endPageTracking();
+    if (image !== IMG) {
+      image.id = IMG.id;
+      image.className = IMG.className;
+      image.draggable = false;
+      IMG.replaceWith(image);
+      IMG = image;
     }
-
+    IMG.alt = page.alt;
+    STAGE.dataset.route = id;
+    STAGE.dataset.page = id.slice(0, 2);
+    STAGE.classList.toggle('home-intro', id === HOME && !homeIntroSeen);
+    if(id === HOME) homeIntroSeen = true;
     renderSpots(page);
 
-    // 重新觸發一次頁面進場，但不重新等待 overlay 素材。
     STAGE.classList.remove('page-enter');
     void STAGE.offsetWidth;
     STAGE.classList.add('page-enter');
 
-    if(firstRender && id === 'home' && !firstLoadWaveShown){
-      firstLoadWaveShown = true;
-      STAGE.classList.add('first-home-wave');
-      const wave = document.getElementById('firstLoadDiscWave');
-      if(wave){
-        wave.classList.remove('done');
-        const finish=()=>{
-          wave.classList.add('done');
-          STAGE.classList.remove('first-home-wave');
-        };
-        window.setTimeout(finish,1650);
-      }
-    }
-
-    current=id;
-    // 主圖與互動區建立完成後，開始計算新頁面的停留時間。
+    current = id;
     startPageTracking(id);
-    if(push) history.pushState({page:id},'',`#${id}`);
-    setLoading(false);
-  }catch(e){
-    if(token===navToken) setLoading(false);
-    console.error(e);
+    warmNextMenu(id);
+    if(push) history.pushState({page:id}, '', `#${id}`);
+  }catch(error){
+    if(token === navToken) console.error(error);
+  }finally{
+    if(token === navToken) setLoading(false);
   }
 }
-window.addEventListener('popstate',()=>{
-  const id=location.hash.slice(1)||'home';
-  go(PAGES[id]?id:'home',false);
+
+function routeFromHash(){
+  const id = location.hash.slice(1);
+  // 舊版地雷深連結沿用選擇的 DISC 類型，開啟對應的新頁面。
+  const legacyMine = id.match(/^(1[2-5])\/mines$/);
+  if (legacyMine) return String(Number(legacyMine[1]) + 4);
+  return Object.hasOwn(PAGES, id) ? id : HOME;
+}
+
+window.addEventListener('popstate', ()=>go(routeFromHash(), false));
+
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape' && current && PAGES[current].back) go(PAGES[current].back);
 });
 
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && current && PAGES[current]?.back) go(PAGES[current].back);
-});
-
-const first=location.hash.slice(1);
-// 首屏優先：先只載入首頁；使用者第一次互動後才暖快取攻略頁素材。
-const warmAssets = ()=>{
-  const assets = [
-    'assets/tiger_menu.webp?v=43','assets/peacock_menu.webp?v=43','assets/koala_menu.webp?v=43','assets/owl_menu.webp?v=43',
-    'assets/menu_hand_clean_1.webp?v=43','assets/menu_hand_clean_2.webp?v=43','assets/menu_hand_clean_3.webp?v=43',
-    'assets/menu_heart_left_glow.webp?v=43','assets/menu_heart_right_glow.webp?v=43',
-    'assets/tiger_mines_left_lamp.webp?v=43','assets/tiger_mines_right_lamp.webp?v=43',
-    'assets/peacock_mines_left_lamp.webp?v=43','assets/peacock_mines_right_lamp.webp?v=43',
-    'assets/koala_mines_left_lamp.webp?v=43','assets/koala_mines_right_lamp.webp?v=43',
-    'assets/owl_mines_left_lamp.webp?v=43','assets/owl_mines_right_lamp.webp?v=43'
-  ];
-  assets.forEach(src=>{ const im=new Image(); im.decoding='async'; im.src=src; });
-};
-const warmOnce = ()=>{
-  if(window.__discWarmDone) return;
-  window.__discWarmDone=true;
-  if('requestIdleCallback' in window) requestIdleCallback(warmAssets,{timeout:2500});
-  else setTimeout(warmAssets,1200);
-};
-document.addEventListener('pointerdown',warmOnce,{once:true,passive:true});
-go(PAGES[first]?first:'home',false);
-
+go(routeFromHash(), false);
 
 // 導航點擊音效：只播放極短像素音效，不停止、不降低背景音樂。
 document.addEventListener('click', (ev)=>{
   const t = ev.target instanceof Element ? ev.target : null;
   if(!t) return;
-  const hit = t.closest('#hotspots [data-id], #hotspots button, #hotspots a, .menu-finger-overlays [data-id], .menu-finger-overlays button, .menu-finger-overlays a');
+  const hit = t.closest('#hotspots button');
   if(!hit) return;
+  countTrackingClick(hit);
 
   const label = (hit.getAttribute('aria-label') || hit.textContent || '').trim().toLowerCase();
   const isBack = label.includes('back') || label.includes('返回') || label.includes('上一頁') ||
                  hit.dataset.id === 'back' || hit.classList.contains('back') ||
                  hit.id === 'back' || hit.matches('[data-action="back"]');
 
-  countTrackingClick(hit);
   if(isBack) playBackSfx();
   else playClickSfx();
 }, true);
 
-
-// 使用者關閉分頁、重新整理或離開網站時，送出目前頁面的最後一筆資料。
-// pagehide 比 beforeunload 更適合手機瀏覽器。
-window.addEventListener('pagehide',()=>{
-  endPageTracking();
-},{capture:true});
+window.addEventListener('pagehide', endPageTracking, {capture:true});
+window.addEventListener('pageshow', event=>{
+  if(event.persisted && current !== null && !trackingPageId) startPageTracking(current);
+});
