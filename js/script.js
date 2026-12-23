@@ -24,7 +24,7 @@ function spot(label, x, y, w, h, to){
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
   const img = number === HOME ? 'assets/home-1024.webp' : `assets/${artwork}.webp`;
-  const preview = `assets/quick/${artwork}.webp`;
+  const preview = `assets/first/${artwork}.webp`;
   return {img, preview, alt, back, spots};
 }
 
@@ -502,7 +502,9 @@ async function go(id, push = true){
 
     current = id;
     startPageTracking(id);
-    sharpenPage(id, page, image);
+    setTimeout(()=>{
+      if (current === id && IMG === image && !LOADING.classList.contains('show')) sharpenPage(id, page, image);
+    }, 220);
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
     if(token === navToken) console.error(error);
