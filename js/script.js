@@ -1,14 +1,13 @@
 
-const HOME_IMAGE = document.getElementById('pageImage');
-let IMG = HOME_IMAGE;
+const INITIAL_COVER = document.getElementById('pageImage');
+let IMG = INITIAL_COVER;
 const HOTSPOTS = document.getElementById('hotspots');
 const STAGE = document.getElementById('stage');
 const LOADING = document.getElementById('loading');
 
 function updateHomeArtwork(){
-  STAGE.style.setProperty('--home-art', `url("${HOME_IMAGE.currentSrc || HOME_IMAGE.src}")`);
+  STAGE.style.setProperty('--home-art', `url("${IMG.currentSrc || IMG.src}")`);
 }
-HOME_IMAGE.addEventListener('load', updateHomeArtwork);
 const BGM = document.getElementById('bgm');
 const CLICK = document.getElementById('clickSfx');
 const BACK_CLICK = document.getElementById('backSfx');
@@ -24,8 +23,8 @@ function spot(label, x, y, w, h, to){
 
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
-  const img = number === HOME ? HOME_IMAGE.getAttribute('src') : `assets/${artwork}.webp`;
-  const preview = number === HOME ? null : `assets/previews/${artwork}.webp`;
+  const img = number === HOME ? 'assets/home-1024.webp' : `assets/${artwork}.webp`;
+  const preview = `assets/quick/${artwork}.webp`;
   return {img, preview, alt, back, spots};
 }
 
@@ -309,10 +308,17 @@ function loadImage(src, priority = 'high'){
     return entry.ready;
   }
 
-  const image = HOME_IMAGE.getAttribute('src') === src ? HOME_IMAGE : new Image();
+  const image = INITIAL_COVER.getAttribute('src') === src ? INITIAL_COVER : new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
-  if (image !== HOME_IMAGE) image.src = src;
+  if (src === PAGES[HOME].img) {
+    image.sizes = '(max-width: 480px) and (min-height: 621px) 100vw, min(100vw, 66.667dvh)';
+    image.srcset = 'assets/home-768.webp 768w, assets/home-1024.webp 1024w';
+    image.addEventListener('load', ()=>{
+      if (IMG === image) updateHomeArtwork();
+    });
+  }
+  if (image !== INITIAL_COVER) image.src = src;
 
   entry = {image, ready: image.decode().then(()=>image)};
   pageImages.set(src, entry);
@@ -329,15 +335,6 @@ function prefetchPage(id){
   const {img, preview} = PAGES[id];
   loadImage(preview || img, 'low').catch(()=>{});
 }
-
-function warmNextMenu(id){
-  const next = id === HOME ? '02' : id === '02' ? '03/career' : null;
-  if (!next) return;
-  const warm = ()=>{ if (current === id) prefetchPage(next); };
-  if ('requestIdleCallback' in window) requestIdleCallback(warm);
-  else setTimeout(warm, 350);
-}
-
 
 const CLICK_SFX = 'audio/click.wav?v=43';
 const BACK_SFX = 'audio/back.wav?v=43';
@@ -449,12 +446,31 @@ function showPageImage(image, alt){
   }
 }
 
+let pendingOriginal;
+
+function cancelOriginal(){
+  if (!pendingOriginal) return;
+  const {src, entry} = pendingOriginal;
+  pendingOriginal = null;
+  if (entry.image.complete && entry.image.naturalWidth) return;
+  if (pageImages.get(src) === entry) pageImages.delete(src);
+  entry.image.removeAttribute('srcset');
+  entry.image.removeAttribute('src');
+}
+
 function sharpenPage(id, page, previewImage){
-  if (!page.preview || previewImage.getAttribute('src') !== page.preview) return;
-  // After the page becomes interactive, replace its preview with the original pixels.
-  loadImage(page.img, 'low').then(image=>{
-    if (current === id && IMG === previewImage) showPageImage(image, page.alt);
-  }).catch(()=>{});
+  if (previewImage.getAttribute('src') !== page.preview) return;
+  const ready = loadImage(page.img, 'low');
+  const request = {src:page.img, entry:pageImages.get(page.img)};
+  pendingOriginal = request;
+  ready.then(image=>{
+    if (current === id && IMG === previewImage) {
+      showPageImage(image, page.alt);
+      if (id === HOME) updateHomeArtwork();
+    }
+  }).catch(()=>{}).finally(()=>{
+    if (pendingOriginal === request) pendingOriginal = null;
+  });
 }
 
 async function go(id, push = true){
@@ -464,6 +480,7 @@ async function go(id, push = true){
     return;
   }
   const page = PAGES[id];
+  if (pendingOriginal?.src !== page.img) cancelOriginal();
   try{
     setLoading(true);
     const image = await loadFirstPageImage(page);
@@ -486,7 +503,6 @@ async function go(id, push = true){
     current = id;
     startPageTracking(id);
     sharpenPage(id, page, image);
-    warmNextMenu(id);
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
     if(token === navToken) console.error(error);
