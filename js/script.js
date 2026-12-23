@@ -259,6 +259,9 @@ function addSpot(spot){
   b.style.height=pct(spot.h);
   b.addEventListener('pointerenter', event=>{ if (event.pointerType === 'mouse') prefetchPage(spot.to); });
   b.addEventListener('focus', ()=>{ if (b.matches(':focus-visible')) prefetchPage(spot.to); });
+  b.addEventListener('pointerdown',event=>{
+    if (event.isPrimary && event.button === 0) loadImage(PAGES[spot.to].img).catch(()=>{});
+  });
   b.addEventListener('click',()=>go(spot.to));
   HOTSPOTS.appendChild(b);
 }
@@ -324,6 +327,22 @@ function prefetchPage(id){
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$|^3g$/.test(connection?.effectiveType ?? '')) return;
   loadImage(PAGES[id].img, 'low').catch(()=>{});
+}
+
+function scheduleNextImages(page, token){
+  const connection = navigator.connection;
+  if (connection?.saveData || connection?.effectiveType !== '4g' || connection.downlink < 5) return;
+
+  const candidates = [...new Set(page.spots.map(spot=>PAGES[spot.to].img))];
+  const limit = connection.downlink >= 10 ? candidates.length : 1;
+  if (!limit) return;
+
+  setTimeout(async()=>{
+    for (const src of candidates.slice(0, limit)) {
+      if (token !== navToken || musicStarting || document.hidden) return;
+      await loadImage(src, 'low').catch(()=>{});
+    }
+  }, 350);
 }
 
 const CLICK_SFX = 'audio/click.wav?v=43';
@@ -466,13 +485,7 @@ async function go(id, push = true){
     current = id;
     startPageTracking(id);
     if (firstPage) setTimeout(discResolveRegion, 0);
-    // Only warm one likely next page, after the current one is ready.
-    const next = id === HOME ? '02' : id === '02' ? '03/career' : null;
-    if (next && navigator.connection?.effectiveType === '4g') {
-      setTimeout(()=>{
-        if (token === navToken && !musicStarting) prefetchPage(next);
-      }, 600);
-    }
+    scheduleNextImages(page, token);
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
     if(token === navToken) console.error(error);
