@@ -312,7 +312,7 @@ function loadImage(src, priority = 'high'){
   const image = PAGES[HOME].img === src ? INITIAL_COVER : new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
-  if (image !== INITIAL_COVER) image.src = src;
+  image.src = src;
 
   entry = {image, ready: image.decode().then(()=>image)};
   pageImages.set(src, entry);

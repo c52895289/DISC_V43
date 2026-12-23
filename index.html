@@ -5,13 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b12">
 <title>DISC 增員攻心術</title>
+<script>
+if (!location.hash || location.hash === '#01') {
+  const cover = document.createElement('link');
+  cover.rel = 'preload';
+  cover.as = 'image';
+  cover.href = 'assets/home-1024.webp';
+  cover.fetchPriority = 'high';
+  document.head.appendChild(cover);
+}
+</script>
 <link rel="stylesheet" href="css/style.css?v=66">
-<script src="js/script.js?v=68" defer></script>
+<script src="js/script.js?v=69" defer></script>
 </head>
 <body>
 <main id="app" aria-label="DISC 增員攻心術互動網站">
   <section id="stage" class="stage" aria-live="polite">
-    <img id="pageImage" class="page-image" src="assets/home-1024.webp" alt="DISC 增員攻心術首頁選單" draggable="false" decoding="async" fetchpriority="high">
+    <img id="pageImage" class="page-image" alt="DISC 增員攻心術首頁選單" draggable="false" decoding="async" fetchpriority="high">
     <div class="home-title-intro" aria-hidden="true">
       <div class="home-subtitle-sky"></div>
       <div class="home-subtitle-art"></div>
