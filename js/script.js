@@ -308,7 +308,7 @@ function loadImage(src, priority = 'high'){
     return entry.ready;
   }
 
-  const image = INITIAL_COVER.getAttribute('src') === src ? INITIAL_COVER : new Image();
+  const image = PAGES[HOME].preview === src ? INITIAL_COVER : new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
   if (src === PAGES[HOME].img) {
@@ -459,7 +459,7 @@ function cancelOriginal(){
 }
 
 function sharpenPage(id, page, previewImage){
-  if (previewImage.getAttribute('src') !== page.preview) return;
+  if (previewImage !== INITIAL_COVER && previewImage.getAttribute('src') !== page.preview) return;
   const ready = loadImage(page.img, 'low');
   const request = {src:page.img, entry:pageImages.get(page.img)};
   pendingOriginal = request;
@@ -477,6 +477,7 @@ async function go(id, push = true){
   const token = ++navToken;
   if(id === current){
     setLoading(false);
+    if (!pendingOriginal) sharpenPage(id, PAGES[id], IMG);
     return;
   }
   const page = PAGES[id];
@@ -507,7 +508,10 @@ async function go(id, push = true){
     }, 220);
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
-    if(token === navToken) console.error(error);
+    if(token === navToken){
+      console.error(error);
+      if (current && !pendingOriginal) sharpenPage(current, PAGES[current], IMG);
+    }
   }finally{
     if(token === navToken) setLoading(false);
   }
