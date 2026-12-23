@@ -13,6 +13,7 @@ const CLICK = document.getElementById('clickSfx');
 const BACK_CLICK = document.getElementById('backSfx');
 const MUSIC = document.getElementById('musicControl');
 let musicOn = false;
+let musicStarting = false;
 
 const HOME = '01';
 const REPLACEMENT_ART = new Set(['04', '05', '20']);
@@ -134,8 +135,6 @@ async function discResolveRegion(){
     if(timeout !== null) clearTimeout(timeout);
   }
 }
-// 非同步執行，不阻擋首頁、音效、動畫或按鈕。
-discResolveRegion();
 
 
 function getDeviceType(){
@@ -406,16 +405,28 @@ function playBackSfx(){
 
 MUSIC.addEventListener('click',async(e)=>{
   e.stopPropagation();
-  if(BGM.paused){
-    try{
+  if (musicStarting) return;
+
+  if (BGM.paused) {
+    musicStarting = true;
+    MUSIC.setAttribute('aria-busy', 'true');
+    MUSIC.setAttribute('aria-label', '背景音樂載入中');
+    cancelOriginal();
+    try {
+      // Invoke play within the user's click, before awaiting any network work.
       await BGM.play();
       preloadSfx();
-    }catch(e){
-      return;
+    } catch (error) {
+      console.warn('背景音樂無法播放', error);
+    } finally {
+      musicStarting = false;
+      MUSIC.removeAttribute('aria-busy');
+      if (current && !pendingOriginal) sharpenPage(current, PAGES[current], IMG);
     }
-  }else{
+  } else {
     BGM.pause();
   }
+
   musicOn = !BGM.paused;
   MUSIC.classList.toggle('off', !musicOn);
   MUSIC.setAttribute('aria-label', musicOn ? '關閉背景音樂' : '開啟背景音樂');
@@ -459,6 +470,7 @@ function cancelOriginal(){
 }
 
 function sharpenPage(id, page, previewImage){
+  if (musicStarting) return;
   if (previewImage !== INITIAL_COVER && previewImage.getAttribute('src') !== page.preview) return;
   const ready = loadImage(page.img, 'low');
   const request = {src:page.img, entry:pageImages.get(page.img)};
@@ -486,6 +498,7 @@ async function go(id, push = true){
     setLoading(true);
     const image = await loadFirstPageImage(page);
     if (token !== navToken) return;
+    const firstPage = current === null;
     endPageTracking();
     showPageImage(image, page.alt);
     STAGE.dataset.route = id;
@@ -498,11 +511,14 @@ async function go(id, push = true){
     renderSpots(page);
 
     STAGE.classList.remove('page-enter');
-    void STAGE.offsetWidth;
-    STAGE.classList.add('page-enter');
+    if (!firstPage || id !== HOME) {
+      void STAGE.offsetWidth;
+      STAGE.classList.add('page-enter');
+    }
 
     current = id;
     startPageTracking(id);
+    if (firstPage) setTimeout(discResolveRegion, 0);
     setTimeout(()=>{
       if (current === id && IMG === image && !LOADING.classList.contains('show')) sharpenPage(id, page, image);
     }, 220);

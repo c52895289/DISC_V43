@@ -113,6 +113,11 @@ body{
 }
 .music-control:active{transform:scale(.9)}
 .music-control.off{opacity:.58}
+.music-control.off[aria-busy="true"]{color:transparent;border-color:#7132aa;box-shadow:0 2px 0 #7132aa}
+.music-control.off[aria-busy="true"]::after{
+  inset:23%;width:auto;height:auto;border-radius:50%;background:transparent;box-shadow:none;
+  border:2px solid #7132aa;border-right-color:transparent;animation:spin .75s linear infinite;
+}
 
 @media (max-width:480px){
   #app{padding:0}
