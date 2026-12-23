@@ -25,8 +25,7 @@ function spot(label, x, y, w, h, to){
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
   const img = number === HOME ? 'assets/home-1024.webp' : `assets/${artwork}.webp`;
-  const preview = `assets/first/${artwork}.webp`;
-  return {img, preview, alt, back, spots};
+  return {img, alt, back, spots};
 }
 
 const PAGES = {
@@ -307,16 +306,9 @@ function loadImage(src, priority = 'high'){
     return entry.ready;
   }
 
-  const image = PAGES[HOME].preview === src ? INITIAL_COVER : new Image();
+  const image = PAGES[HOME].img === src ? INITIAL_COVER : new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
-  if (src === PAGES[HOME].img) {
-    image.sizes = '(max-width: 480px) and (min-height: 621px) 100vw, min(100vw, 66.667dvh)';
-    image.srcset = 'assets/home-768.webp 768w, assets/home-1024.webp 1024w';
-    image.addEventListener('load', ()=>{
-      if (IMG === image) updateHomeArtwork();
-    });
-  }
   if (image !== INITIAL_COVER) image.src = src;
 
   entry = {image, ready: image.decode().then(()=>image)};
@@ -331,8 +323,7 @@ function loadImage(src, priority = 'high'){
 function prefetchPage(id){
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$|^3g$/.test(connection?.effectiveType ?? '')) return;
-  const {img, preview} = PAGES[id];
-  loadImage(preview || img, 'low').catch(()=>{});
+  loadImage(PAGES[id].img, 'low').catch(()=>{});
 }
 
 const CLICK_SFX = 'audio/click.wav?v=43';
@@ -411,7 +402,6 @@ MUSIC.addEventListener('click',async(e)=>{
     musicStarting = true;
     MUSIC.setAttribute('aria-busy', 'true');
     MUSIC.setAttribute('aria-label', '背景音樂載入中');
-    cancelOriginal();
     try {
       // Invoke play within the user's click, before awaiting any network work.
       await BGM.play();
@@ -421,7 +411,6 @@ MUSIC.addEventListener('click',async(e)=>{
     } finally {
       musicStarting = false;
       MUSIC.removeAttribute('aria-busy');
-      if (current && !pendingOriginal) sharpenPage(current, PAGES[current], IMG);
     }
   } else {
     BGM.pause();
@@ -431,18 +420,6 @@ MUSIC.addEventListener('click',async(e)=>{
   MUSIC.classList.toggle('off', !musicOn);
   MUSIC.setAttribute('aria-label', musicOn ? '關閉背景音樂' : '開啟背景音樂');
 });
-
-async function loadFirstPageImage(page){
-  const original = pageImages.get(page.img)?.image;
-  if (!page.preview || (original?.complete && original.naturalWidth)) {
-    return loadImage(page.img);
-  }
-  try {
-    return await loadImage(page.preview);
-  } catch {
-    return loadImage(page.img);
-  }
-}
 
 function showPageImage(image, alt){
   if (image !== IMG) {
@@ -457,46 +434,16 @@ function showPageImage(image, alt){
   }
 }
 
-let pendingOriginal;
-
-function cancelOriginal(){
-  if (!pendingOriginal) return;
-  const {src, entry} = pendingOriginal;
-  pendingOriginal = null;
-  if (entry.image.complete && entry.image.naturalWidth) return;
-  if (pageImages.get(src) === entry) pageImages.delete(src);
-  entry.image.removeAttribute('srcset');
-  entry.image.removeAttribute('src');
-}
-
-function sharpenPage(id, page, previewImage){
-  if (musicStarting) return;
-  if (previewImage !== INITIAL_COVER && previewImage.getAttribute('src') !== page.preview) return;
-  const ready = loadImage(page.img, 'low');
-  const request = {src:page.img, entry:pageImages.get(page.img)};
-  pendingOriginal = request;
-  ready.then(image=>{
-    if (current === id && IMG === previewImage) {
-      showPageImage(image, page.alt);
-      if (id === HOME) updateHomeArtwork();
-    }
-  }).catch(()=>{}).finally(()=>{
-    if (pendingOriginal === request) pendingOriginal = null;
-  });
-}
-
 async function go(id, push = true){
   const token = ++navToken;
   if(id === current){
     setLoading(false);
-    if (!pendingOriginal) sharpenPage(id, PAGES[id], IMG);
     return;
   }
   const page = PAGES[id];
-  if (pendingOriginal?.src !== page.img) cancelOriginal();
   try{
     setLoading(true);
-    const image = await loadFirstPageImage(page);
+    const image = await loadImage(page.img);
     if (token !== navToken) return;
     const firstPage = current === null;
     endPageTracking();
@@ -519,15 +466,16 @@ async function go(id, push = true){
     current = id;
     startPageTracking(id);
     if (firstPage) setTimeout(discResolveRegion, 0);
-    setTimeout(()=>{
-      if (current === id && IMG === image && !LOADING.classList.contains('show')) sharpenPage(id, page, image);
-    }, 220);
+    // Only warm one likely next page, after the current one is ready.
+    const next = id === HOME ? '02' : id === '02' ? '03/career' : null;
+    if (next && navigator.connection?.effectiveType === '4g') {
+      setTimeout(()=>{
+        if (token === navToken && !musicStarting) prefetchPage(next);
+      }, 600);
+    }
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
-    if(token === navToken){
-      console.error(error);
-      if (current && !pendingOriginal) sharpenPage(current, PAGES[current], IMG);
-    }
+    if(token === navToken) console.error(error);
   }finally{
     if(token === navToken) setLoading(false);
   }
