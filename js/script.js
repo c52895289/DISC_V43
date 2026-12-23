@@ -25,7 +25,8 @@ function spot(label, x, y, w, h, to){
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
   const img = number === HOME ? HOME_IMAGE.getAttribute('src') : `assets/${artwork}.webp`;
-  return {img, alt, back, spots};
+  const preview = number === HOME ? null : `assets/previews/${artwork}.webp`;
+  return {img, preview, alt, back, spots};
 }
 
 const PAGES = {
@@ -325,7 +326,8 @@ function loadImage(src, priority = 'high'){
 function prefetchPage(id){
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$|^3g$/.test(connection?.effectiveType ?? '')) return;
-  loadImage(PAGES[id].img, 'low').catch(()=>{});
+  const {img, preview} = PAGES[id];
+  loadImage(preview || img, 'low').catch(()=>{});
 }
 
 function warmNextMenu(id){
@@ -422,6 +424,39 @@ MUSIC.addEventListener('click',async(e)=>{
   MUSIC.setAttribute('aria-label', musicOn ? '關閉背景音樂' : '開啟背景音樂');
 });
 
+async function loadFirstPageImage(page){
+  const original = pageImages.get(page.img)?.image;
+  if (!page.preview || (original?.complete && original.naturalWidth)) {
+    return loadImage(page.img);
+  }
+  try {
+    return await loadImage(page.preview);
+  } catch {
+    return loadImage(page.img);
+  }
+}
+
+function showPageImage(image, alt){
+  if (image !== IMG) {
+    image.id = IMG.id;
+    image.className = IMG.className;
+    image.draggable = false;
+    image.alt = alt;
+    IMG.replaceWith(image);
+    IMG = image;
+  } else {
+    IMG.alt = alt;
+  }
+}
+
+function sharpenPage(id, page, previewImage){
+  if (!page.preview || previewImage.getAttribute('src') !== page.preview) return;
+  // After the page becomes interactive, replace its preview with the original pixels.
+  loadImage(page.img, 'low').then(image=>{
+    if (current === id && IMG === previewImage) showPageImage(image, page.alt);
+  }).catch(()=>{});
+}
+
 async function go(id, push = true){
   const token = ++navToken;
   if(id === current){
@@ -431,17 +466,10 @@ async function go(id, push = true){
   const page = PAGES[id];
   try{
     setLoading(true);
-    const image = await loadImage(page.img);
+    const image = await loadFirstPageImage(page);
     if (token !== navToken) return;
     endPageTracking();
-    if (image !== IMG) {
-      image.id = IMG.id;
-      image.className = IMG.className;
-      image.draggable = false;
-      IMG.replaceWith(image);
-      IMG = image;
-    }
-    IMG.alt = page.alt;
+    showPageImage(image, page.alt);
     STAGE.dataset.route = id;
     STAGE.dataset.page = id.slice(0, 2);
     STAGE.classList.toggle('home-intro', id === HOME && !homeIntroSeen);
@@ -457,6 +485,7 @@ async function go(id, push = true){
 
     current = id;
     startPageTracking(id);
+    sharpenPage(id, page, image);
     warmNextMenu(id);
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
