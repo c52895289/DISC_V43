@@ -1,8 +1,14 @@
 
-let IMG = document.getElementById('pageImage');
+const HOME_IMAGE = document.getElementById('pageImage');
+let IMG = HOME_IMAGE;
 const HOTSPOTS = document.getElementById('hotspots');
 const STAGE = document.getElementById('stage');
 const LOADING = document.getElementById('loading');
+
+function updateHomeArtwork(){
+  STAGE.style.setProperty('--home-art', `url("${HOME_IMAGE.currentSrc || HOME_IMAGE.src}")`);
+}
+HOME_IMAGE.addEventListener('load', updateHomeArtwork);
 const BGM = document.getElementById('bgm');
 const CLICK = document.getElementById('clickSfx');
 const BACK_CLICK = document.getElementById('backSfx');
@@ -18,7 +24,8 @@ function spot(label, x, y, w, h, to){
 
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
-  return {img:`assets/${artwork}.webp`, alt, back, spots};
+  const img = number === HOME ? HOME_IMAGE.getAttribute('src') : `assets/${artwork}.webp`;
+  return {img, alt, back, spots};
 }
 
 const PAGES = {
@@ -301,10 +308,10 @@ function loadImage(src, priority = 'high'){
     return entry.ready;
   }
 
-  const image = IMG.getAttribute('src') === src ? IMG : new Image();
+  const image = HOME_IMAGE.getAttribute('src') === src ? HOME_IMAGE : new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
-  if (image !== IMG) image.src = src;
+  if (image !== HOME_IMAGE) image.src = src;
 
   entry = {image, ready: image.decode().then(()=>image)};
   pageImages.set(src, entry);
@@ -398,18 +405,12 @@ function playBackSfx(){
   playBufferedSfx(backBuffer, BACK_CLICK);
 }
 
-function scheduleSfxPreload(){
-  const run = ()=>preloadSfx();
-  if('requestIdleCallback' in window) requestIdleCallback(run,{timeout:2400});
-  else setTimeout(run,1200);
-}
-scheduleSfxPreload();
-
 MUSIC.addEventListener('click',async(e)=>{
   e.stopPropagation();
   if(BGM.paused){
     try{
       await BGM.play();
+      preloadSfx();
     }catch(e){
       return;
     }
@@ -444,7 +445,10 @@ async function go(id, push = true){
     STAGE.dataset.route = id;
     STAGE.dataset.page = id.slice(0, 2);
     STAGE.classList.toggle('home-intro', id === HOME && !homeIntroSeen);
-    if(id === HOME) homeIntroSeen = true;
+    if(id === HOME){
+      updateHomeArtwork();
+      homeIntroSeen = true;
+    }
     renderSpots(page);
 
     STAGE.classList.remove('page-enter');

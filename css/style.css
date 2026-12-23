@@ -165,7 +165,7 @@ body{
   inset:0;
   z-index:1;
   pointer-events:none;
-  background:url("../assets/01.webp") center / 100% 100% no-repeat;
+  background:var(--home-art) center / 100% 100% no-repeat;
   /* 主標印在首頁圖上，柔化裁切邊緣以避開副標與選單。 */
   mask-image:
     linear-gradient(to bottom,transparent 15%,#000 17%,#000 37.9%,transparent 39.1%),
@@ -235,7 +235,7 @@ body{
 
 .home-subtitle-art{
   inset:0;
-  background:url("../assets/01.webp") center / 100% 100% no-repeat;
+  background:var(--home-art) center / 100% 100% no-repeat;
   clip-path:polygon(10.1% 39.45%,95.4% 39.45%,93.9% 41%,95.8% 41%,92.3% 43.15%,90.9% 43.15%,89.4% 44.85%,5% 44.85%,6.6% 43.25%,4.35% 43.25%,7.5% 41%,8.7% 41%);
   animation:homeSubtitleReveal 300ms 300ms ease-out backwards;
 }
