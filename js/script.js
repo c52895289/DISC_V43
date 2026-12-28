@@ -24,7 +24,7 @@ function spot(label, x, y, w, h, to){
 
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
-  const img = `assets/hd/${artwork}.webp` + (number === '04' || number === '05' ? '?v=72' : '');
+  const img = `assets/hd/${artwork}.webp` + (number === '04' || number === '05' ? '?v=73' : '');
   return {img, alt, back, spots};
 }
 
