@@ -426,8 +426,21 @@ body{
   clip-path:inset(65% -4px -4px);
   pointer-events:none;
 }
+
+/* Pages 04 and 05 include the BACK artwork. The hotspot follows its bounds. */
+.stage:is([data-page="04"],[data-page="05"]) .hotspot.back{
+  left:1%;top:1%;width:15.7%;height:3.8%;aspect-ratio:auto;
+  background:transparent;color:transparent;border:0;box-shadow:none;
+}
+.stage:is([data-page="04"],[data-page="05"]) .hotspot.back .back-arrow{
+  visibility:hidden;
+}
+.stage:is([data-page="04"],[data-page="05"]) .hotspot.back:focus-visible{
+  outline:2px solid #fff;
+  outline-offset:2px;
+}
 </style>
-<script src="js/script.js?v=70" defer></script>
+<script src="js/script.js?v=71" defer></script>
 </head>
 <body>
 <main id="app" aria-label="DISC 增員攻心術互動網站">
