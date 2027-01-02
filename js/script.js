@@ -28,7 +28,8 @@ function page(number, alt, back, spots = []){
   const variant = MOBILE_ARTWORK && number !== HOME ? '-768' : '';
   const img = `assets/hd/${artwork}${variant}.webp` + (number === '04' || number === '05' ? '?v=73' : '');
   const preview = variant ? `assets/hd/${artwork}-480.webp` : img;
-  return {img, preview, alt, back, spots};
+  const sharp = variant ? `assets/hd/${artwork}.avif` : img;
+  return {img, preview, sharp, alt, back, spots};
 }
 
 const PAGES = {
@@ -467,7 +468,8 @@ async function go(id, push = true){
   try{
     setLoading(current !== null || id !== HOME);
     const initialHome = current === null && id === HOME;
-    const source = pageImages.has(page.img) ? page.img : page.preview;
+    const cachedSharp = pageImages.get(page.sharp)?.image;
+    const source = cachedSharp?.complete && cachedSharp.naturalWidth ? page.sharp : page.preview;
     const image = initialHome ? INITIAL_COVER : await loadImage(source).catch(error => {
       if (source === page.img) throw error;
       return loadImage(page.img);
@@ -500,13 +502,15 @@ async function go(id, push = true){
         updateHomeArtwork();
         STAGE.classList.add('home-intro');
       }).catch(error => console.warn('封面圖片無法載入', error));
-    } else if (source !== page.img) {
+    } else if (image.getAttribute('src') === page.preview && page.preview !== page.sharp) {
       // The preview remains usable while the sharper artwork loads.
-      loadImage(page.img, 'low').then(sharpImage => {
-        if (current === id && IMG === image) showPageImage(sharpImage, page.alt);
-      }).catch(() => {}).finally(() => {
-        if (token === navToken) scheduleNextImages(page, token);
-      });
+      loadImage(page.sharp, 'low')
+        .catch(() => loadImage(page.img, 'low'))
+        .then(sharpImage => {
+          if (current === id && IMG === image) showPageImage(sharpImage, page.alt);
+        }).catch(() => {}).finally(() => {
+          if (token === navToken) scheduleNextImages(page, token);
+        });
     } else {
       scheduleNextImages(page, token);
     }
