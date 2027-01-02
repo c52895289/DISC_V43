@@ -27,7 +27,8 @@ function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
   const variant = MOBILE_ARTWORK && number !== HOME ? '-768' : '';
   const img = `assets/hd/${artwork}${variant}.webp` + (number === '04' || number === '05' ? '?v=73' : '');
-  return {img, alt, back, spots};
+  const preview = variant ? `assets/hd/${artwork}-480.webp` : img;
+  return {img, preview, alt, back, spots};
 }
 
 const PAGES = {
@@ -262,7 +263,7 @@ function addSpot(spot){
   b.addEventListener('pointerenter', event=>{ if (event.pointerType === 'mouse') prefetchPage(spot.to); });
   b.addEventListener('focus', ()=>{ if (b.matches(':focus-visible')) prefetchPage(spot.to); });
   b.addEventListener('pointerdown',event=>{
-    if (event.isPrimary && event.button === 0) loadImage(PAGES[spot.to].img).catch(()=>{});
+    if (event.isPrimary && event.button === 0) loadImage(PAGES[spot.to].preview).catch(()=>{});
   });
   b.addEventListener('click',()=>go(spot.to));
   HOTSPOTS.appendChild(b);
@@ -328,7 +329,7 @@ function loadImage(src, priority = 'high'){
 function prefetchPage(id){
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$|^3g$/.test(connection?.effectiveType ?? '')) return;
-  loadImage(PAGES[id].img, 'low').catch(()=>{});
+  loadImage(PAGES[id].preview, 'low').catch(()=>{});
 }
 
 function scheduleNextImages(page, token){
@@ -336,7 +337,7 @@ function scheduleNextImages(page, token){
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
 
-  const candidates = [...new Set(page.spots.map(spot=>PAGES[spot.to].img))];
+  const candidates = [...new Set(page.spots.map(spot=>PAGES[spot.to].preview))];
   const limit = connection?.effectiveType === '4g' && connection.downlink >= 10 ? candidates.length : 1;
   if (!limit) return;
 
@@ -466,7 +467,11 @@ async function go(id, push = true){
   try{
     setLoading(current !== null || id !== HOME);
     const initialHome = current === null && id === HOME;
-    const image = initialHome ? INITIAL_COVER : await loadImage(page.img);
+    const source = pageImages.has(page.img) ? page.img : page.preview;
+    const image = initialHome ? INITIAL_COVER : await loadImage(source).catch(error => {
+      if (source === page.img) throw error;
+      return loadImage(page.img);
+    });
     if (token !== navToken) return;
     const firstPage = current === null;
     endPageTracking();
@@ -495,6 +500,13 @@ async function go(id, push = true){
         updateHomeArtwork();
         STAGE.classList.add('home-intro');
       }).catch(error => console.warn('封面圖片無法載入', error));
+    } else if (source !== page.img) {
+      // The preview remains usable while the sharper artwork loads.
+      loadImage(page.img, 'low').then(sharpImage => {
+        if (current === id && IMG === image) showPageImage(sharpImage, page.alt);
+      }).catch(() => {}).finally(() => {
+        if (token === navToken) scheduleNextImages(page, token);
+      });
     } else {
       scheduleNextImages(page, token);
     }
