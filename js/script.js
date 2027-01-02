@@ -332,11 +332,12 @@ function prefetchPage(id){
 }
 
 function scheduleNextImages(page, token){
+  if (current === HOME) return;
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
 
   const candidates = [...new Set(page.spots.map(spot=>PAGES[spot.to].img))];
-  const limit = connection?.effectiveType === '3g' ? 1 : candidates.length;
+  const limit = connection?.effectiveType === '4g' && connection.downlink >= 10 ? candidates.length : 1;
   if (!limit) return;
 
   setTimeout(async()=>{
@@ -493,7 +494,6 @@ async function go(id, push = true){
         if (token !== navToken) return;
         updateHomeArtwork();
         STAGE.classList.add('home-intro');
-        scheduleNextImages(page, token);
       }).catch(error => console.warn('封面圖片無法載入', error));
     } else {
       scheduleNextImages(page, token);
