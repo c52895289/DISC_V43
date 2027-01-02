@@ -16,6 +16,7 @@ let musicOn = false;
 let musicStarting = false;
 
 const HOME = '01';
+const MOBILE_ARTWORK = matchMedia('(max-width: 600px)').matches;
 const REPLACEMENT_ART = new Set(['04', '05', '20']);
 
 function spot(label, x, y, w, h, to){
@@ -24,7 +25,8 @@ function spot(label, x, y, w, h, to){
 
 function page(number, alt, back, spots = []){
   const artwork = REPLACEMENT_ART.has(number) ? `${number}N` : number;
-  const img = `assets/hd/${artwork}.webp` + (number === '04' || number === '05' ? '?v=73' : '');
+  const variant = MOBILE_ARTWORK && number !== HOME ? '-768' : '';
+  const img = `assets/hd/${artwork}${variant}.webp` + (number === '04' || number === '05' ? '?v=73' : '');
   return {img, alt, back, spots};
 }
 
@@ -334,7 +336,7 @@ function scheduleNextImages(page, token){
   if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
 
   const candidates = [...new Set(page.spots.map(spot=>PAGES[spot.to].img))];
-  const limit = connection?.effectiveType === '4g' && connection.downlink >= 10 ? candidates.length : 1;
+  const limit = connection?.effectiveType === '3g' ? 1 : candidates.length;
   if (!limit) return;
 
   setTimeout(async()=>{
