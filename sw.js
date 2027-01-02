@@ -13,7 +13,8 @@ self.addEventListener('activate', event => {
   })());
 });
 
-async function loadArtwork(request) {
+async function loadArtwork(event) {
+  const {request} = event;
   let cache;
   try {
     cache = await caches.open(cacheName);
@@ -25,11 +26,10 @@ async function loadArtwork(request) {
 
   const response = await fetch(request);
   if (cache && response.status === 200 && response.headers.get('content-type')?.startsWith('image/')) {
-    try {
-      await cache.put(request, response.clone());
-    } catch {
+    // Keep the worker alive for the cache write while the browser receives the image.
+    event.waitUntil(cache.put(request, response.clone()).catch(() => {
       // Browsers may deny storage or run out of space.
-    }
+    }));
   }
   return response;
 }
@@ -40,5 +40,5 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.headers.has('range') ||
       url.origin !== self.location.origin || !url.pathname.startsWith(artworkPath)) return;
 
-  event.respondWith(loadArtwork(request));
+  event.respondWith(loadArtwork(event));
 });
