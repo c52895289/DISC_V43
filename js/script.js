@@ -12,11 +12,6 @@ const BGM = document.getElementById('bgm');
 const CLICK = document.getElementById('clickSfx');
 const BACK_CLICK = document.getElementById('backSfx');
 const MUSIC = document.getElementById('musicControl');
-const PREPARE_PAGES = document.getElementById('preparePages');
-// Keep this name in sync with the artwork cache in sw.js.
-const ARTWORK_CACHE = 'disc-v43-images-1';
-const preparedImages = new Set();
-let preparingPages = false;
 let musicOn = false;
 let musicStarting = false;
 
@@ -338,7 +333,7 @@ function prefetchPage(id){
 }
 
 function scheduleNextImages(page, token){
-  if (current === HOME || preparingPages) return;
+  if (current === HOME) return;
   const connection = navigator.connection;
   if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
 
@@ -472,7 +467,7 @@ async function go(id, push = true){
   try{
     setLoading(current !== null || id !== HOME);
     const initialHome = current === null && id === HOME;
-    const source = pageImages.has(page.img) || preparedImages.has(page.img) ? page.img : page.preview;
+    const source = pageImages.has(page.img) ? page.img : page.preview;
     const image = initialHome ? INITIAL_COVER : await loadImage(source).catch(error => {
       if (source === page.img) throw error;
       return loadImage(page.img);
@@ -497,7 +492,6 @@ async function go(id, push = true){
     }
 
     current = id;
-    PREPARE_PAGES.hidden = id !== HOME;
     startPageTracking(id);
     if (firstPage) setTimeout(discResolveRegion, 0);
     if (initialHome) {
@@ -570,55 +564,3 @@ if ('serviceWorker' in navigator) {
     });
   }, {once: true});
 }
-
-
-PREPARE_PAGES.addEventListener('click', async () => {
-  if (preparingPages) return;
-  if (!navigator.serviceWorker?.controller || !('caches' in window)) {
-    PREPARE_PAGES.textContent = '快取尚未就緒，請再試';
-    return;
-  }
-
-  preparingPages = true;
-  PREPARE_PAGES.disabled = true;
-  const artwork = [...new Set(Object.values(PAGES)
-    .map(page => page.img)
-    .filter(src => src !== PAGES[HOME].img))];
-  const total = artwork.length;
-  let completed = 0;
-  let failed = false;
-  function updateProgress(){
-    PREPARE_PAGES.textContent = `準備圖片 ${completed}/${total}`;
-  }
-  updateProgress();
-
-  try {
-    const cache = await caches.open(ARTWORK_CACHE);
-    // Limit concurrency so the currently selected page retains bandwidth.
-    async function prepareArtwork(){
-      for (let src = artwork.shift(); src; src = artwork.shift()) {
-        try {
-          if (!(await cache.match(src))) {
-            const response = await fetch(src, {priority: 'low'});
-            if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) {
-              throw new Error('圖片無法下載');
-            }
-            await cache.put(src, response);
-          }
-          preparedImages.add(src);
-          completed++;
-          updateProgress();
-        } catch {
-          failed = true;
-        }
-      }
-    }
-    await Promise.all([prepareArtwork(), prepareArtwork(), prepareArtwork()]);
-    PREPARE_PAGES.textContent = failed ? '準備未完成，點此重試' : '快速翻頁已就緒';
-  } catch {
-    PREPARE_PAGES.textContent = '無法準備圖片，點此重試';
-  } finally {
-    preparingPages = false;
-    PREPARE_PAGES.disabled = false;
-  }
-});
