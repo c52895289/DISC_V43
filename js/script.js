@@ -312,7 +312,7 @@ function loadImage(src, priority = 'high'){
   const image = PAGES[HOME].img === src ? INITIAL_COVER : new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
-  image.src = src;
+  if (image.getAttribute('src') !== src) image.src = src;
 
   entry = {image, ready: image.decode().then(()=>image)};
   pageImages.set(src, entry);
@@ -331,10 +331,10 @@ function prefetchPage(id){
 
 function scheduleNextImages(page, token){
   const connection = navigator.connection;
-  if (connection?.saveData || connection?.effectiveType !== '4g' || connection.downlink < 5) return;
+  if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
 
   const candidates = [...new Set(page.spots.map(spot=>PAGES[spot.to].img))];
-  const limit = connection.downlink >= 10 ? candidates.length : 1;
+  const limit = connection?.effectiveType === '4g' && connection.downlink >= 10 ? candidates.length : 1;
   if (!limit) return;
 
   setTimeout(async()=>{
@@ -461,7 +461,7 @@ async function go(id, push = true){
   }
   const page = PAGES[id];
   try{
-    setLoading(true);
+    setLoading(current !== null || id !== HOME);
     const image = await loadImage(page.img);
     if (token !== navToken) return;
     const firstPage = current === null;
@@ -531,3 +531,12 @@ window.addEventListener('pagehide', endPageTracking, {capture:true});
 window.addEventListener('pageshow', event=>{
   if(event.persisted && current !== null && !trackingPageId) startPageTracking(current);
 });
+
+// Register after the current document has finished loading.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(error => {
+      console.warn('無法啟用圖片快取', error);
+    });
+  }, {once: true});
+}
