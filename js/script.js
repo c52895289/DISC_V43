@@ -462,16 +462,17 @@ async function go(id, push = true){
   const page = PAGES[id];
   try{
     setLoading(current !== null || id !== HOME);
-    const image = await loadImage(page.img);
+    const initialHome = current === null && id === HOME;
+    const image = initialHome ? INITIAL_COVER : await loadImage(page.img);
     if (token !== navToken) return;
     const firstPage = current === null;
     endPageTracking();
     showPageImage(image, page.alt);
     STAGE.dataset.route = id;
     STAGE.dataset.page = id.slice(0, 2);
-    STAGE.classList.toggle('home-intro', id === HOME && !homeIntroSeen);
+    STAGE.classList.toggle('home-intro', id === HOME && !homeIntroSeen && !initialHome);
     if(id === HOME){
-      updateHomeArtwork();
+      if (!initialHome) updateHomeArtwork();
       homeIntroSeen = true;
     }
     renderSpots(page);
@@ -485,7 +486,16 @@ async function go(id, push = true){
     current = id;
     startPageTracking(id);
     if (firstPage) setTimeout(discResolveRegion, 0);
-    scheduleNextImages(page, token);
+    if (initialHome) {
+      loadImage(page.img).then(() => {
+        if (token !== navToken) return;
+        updateHomeArtwork();
+        STAGE.classList.add('home-intro');
+        scheduleNextImages(page, token);
+      }).catch(error => console.warn('封面圖片無法載入', error));
+    } else {
+      scheduleNextImages(page, token);
+    }
     if(push) history.pushState({page:id}, '', `#${id}`);
   }catch(error){
     if(token === navToken) console.error(error);
